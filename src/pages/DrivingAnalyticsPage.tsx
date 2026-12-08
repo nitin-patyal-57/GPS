@@ -82,15 +82,15 @@ export default function DrivingAnalyticsPage() {
               <div className="space-y-2 font-mono text-xs">
                 <div className="flex justify-between">
                   <span className="text-slate-400">X-Axis (Lateral):</span>
-                  <span>{d.accelerometer.xG.toFixed(3)}g</span>
+                  <span>{(d.accelerometer?.xG ?? 0).toFixed(3)}g</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-400">Y-Axis (Pitch):</span>
-                  <span>{d.accelerometer.yG.toFixed(3)}g</span>
+                  <span>{(d.accelerometer?.yG ?? 0).toFixed(3)}g</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-400">Z-Axis (Vertical):</span>
-                  <span>{d.accelerometer.zG.toFixed(3)}g</span>
+                  <span>{(d.accelerometer?.zG ?? -1).toFixed(3)}g</span>
                 </div>
                 <div className="flex justify-between pt-2 border-t border-slate-200 dark:border-slate-700">
                   <span className="text-slate-400">Motion Sensor:</span>

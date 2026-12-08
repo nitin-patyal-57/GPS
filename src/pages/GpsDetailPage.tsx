@@ -36,13 +36,14 @@ function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
   )
 }
 
-function AxisBar({ label, value, color }: { label: string; value: number; color: string }) {
-  const pct = Math.min(100, Math.max(0, ((value + 2) / 4) * 100))
+function AxisBar({ label, value, color }: { label: string; value?: number; color: string }) {
+  const safeValue = Number(value) || 0
+  const pct = Math.min(100, Math.max(0, ((safeValue + 2) / 4) * 100))
   return (
     <div className="space-y-1">
       <div className="flex justify-between text-[11px]">
         <span className="font-mono text-slate-400">{label}:</span>
-        <span className="font-mono font-bold">{value.toFixed(3)}g</span>
+        <span className="font-mono font-bold">{safeValue.toFixed(3)}g</span>
       </div>
       <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-700 relative overflow-hidden">
         <div className={`h-full rounded-full ${color}`} style={{ width: `${pct}%` }} />
@@ -163,16 +164,16 @@ export default function GpsDetailPage() {
             GPS / GNSS Telemetry
           </h3>
           <div className="space-y-1">
-            <InfoRow label="Fix Status" value={<span className="font-bold text-emerald-500">{device.gps.status} ({device.gps.fixType})</span>} />
-            <InfoRow label="Latitude" value={`${device.gps.latitude.toFixed(6)}°`} />
-            <InfoRow label="Longitude" value={`${device.gps.longitude.toFixed(6)}°`} />
-            <InfoRow label="Speed" value={<span className="font-mono font-bold">{device.gps.speedKmph.toFixed(1)} km/h</span>} />
-            <InfoRow label="Heading" value={`${device.gps.headingDeg}° (${getHeadingDirection(device.gps.headingDeg)})`} />
-            <InfoRow label="Altitude" value={`${device.gps.altitudeM.toFixed(1)} m`} />
-            <InfoRow label="Satellites Tracked" value={<span className="font-bold text-blue-400">{device.gps.satellites} Satellites</span>} />
-            <InfoRow label="HDOP Precision" value={device.gps.hdop} />
-            <InfoRow label="Accuracy" value={`±${device.gps.accuracyM} m`} />
-            <InfoRow label="Last Fix Time" value={formatTimeSafe(device.gps.lastFix)} />
+            <InfoRow label="Fix Status" value={<span className="font-bold text-emerald-500">{device.gps?.status || 'NO_FIX'} ({device.gps?.fixType || 'NONE'})</span>} />
+            <InfoRow label="Latitude" value={`${(device.gps?.latitude ?? 0).toFixed(6)}°`} />
+            <InfoRow label="Longitude" value={`${(device.gps?.longitude ?? 0).toFixed(6)}°`} />
+            <InfoRow label="Speed" value={<span className="font-mono font-bold">{(device.gps?.speedKmph ?? 0).toFixed(1)} km/h</span>} />
+            <InfoRow label="Heading" value={`${device.gps?.headingDeg ?? 0}° (${getHeadingDirection(device.gps?.headingDeg ?? 0)})`} />
+            <InfoRow label="Altitude" value={`${(device.gps?.altitudeM ?? 0).toFixed(1)} m`} />
+            <InfoRow label="Satellites Tracked" value={<span className="font-bold text-blue-400">{device.gps?.satellites ?? 0} Satellites</span>} />
+            <InfoRow label="HDOP Precision" value={device.gps?.hdop ?? 1.0} />
+            <InfoRow label="Accuracy" value={`±${device.gps?.accuracyM ?? 3.0} m`} />
+            <InfoRow label="Last Fix Time" value={formatTimeSafe(device.gps?.lastFix)} />
           </div>
         </Card>
 
@@ -288,6 +289,24 @@ export default function GpsDetailPage() {
                 Blink Blue
               </button>
             </div>
+          </Card>
+        )}
+
+        {/* 7. Live Raw NMEA Stream (shown when NMEA uplink topic data is present) */}
+        {(device.gps?.rawNmea || device.gps?.sourceTopic) && (
+          <Card padding="md" className="md:col-span-2 lg:col-span-3">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <Radio className="h-4 w-4 text-emerald-500" />
+                Live NMEA MQTT Stream
+              </h3>
+              <span className="font-mono text-[11px] rounded-md bg-emerald-500/10 px-2.5 py-1 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                Topic: {device.gps.sourceTopic || `wegw/${device.deviceId}/gps/nmea`}
+              </span>
+            </div>
+            <pre className="rounded-xl bg-slate-950 p-3.5 text-[11px] font-mono text-emerald-400 overflow-x-auto whitespace-pre-wrap border border-slate-800 max-h-48 overflow-y-auto">
+              {device.gps.rawNmea || 'Subscribed and awaiting live NMEA sentences ($GPGGA / $GPRMC / $GNGGA / $GNRMC)...'}
+            </pre>
           </Card>
         )}
       </div>

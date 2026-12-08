@@ -14,9 +14,23 @@ const TOPIC_ROOT_ACK = '/ack'
 const TOPIC_PLUS_ACK = '+/ack'
 const TOPIC_SOUNDBOX_CMD_PREFIX = 'soundbox_dev/'
 const TOPIC_LEGACY_GPS_UPLINK = 'wegw/+/gps/nmea'
+const TOPIC_TARGET_GPS_NMEA = 'wegw/861185084122941/gps/nmea'
 
 let mqttClient: mqtt.MqttClient | null = null
 let broadcastFn: ((event: string, data: unknown) => void) | null = null
+
+interface ParsedNmeaResult {
+  latitude: number
+  longitude: number
+  speed: number
+  heading: number
+  satellites: number
+  altitude: number
+  hdop: number
+  fixType: string
+  isFixed: boolean
+  rawNmea: string
+}
 
 function parseNmeaCoord(val: string, dir: string): number {
   if (!val || !dir) return 0
@@ -31,8 +45,71 @@ function parseNmeaCoord(val: string, dir: string): number {
   return parseFloat(decimal.toFixed(6))
 }
 
-function parseNmeaPayload(rawPayload: string): { latitude: number; longitude: number; speed: number; heading: number; satellites: number; altitude: number; isFixed: boolean } | null {
-  const lines = rawPayload.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.startsWith('$'))
+function extractNmeaText(rawPayload: string): string {
+  const trimmed = rawPayload.trim()
+  if (trimmed.startsWith('{')) {
+    try {
+      const obj = JSON.parse(trimmed)
+      const candidate =
+        obj.nmea ||
+        obj.raw ||
+        obj.data ||
+        obj.sentence ||
+        obj.sentences ||
+        obj.payload ||
+        obj.gps_nmea ||
+        obj.message
+      if (typeof candidate === 'string') {
+        return candidate.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n')
+      }
+      if (Array.isArray(candidate)) {
+        return candidate.join('\n')
+      }
+    } catch {}
+  }
+  return trimmed.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n')
+}
+
+function parseNmeaPayload(rawPayload: string): ParsedNmeaResult | null {
+  // First check if JSON carries direct lat/lon fields alongside or instead of NMEA
+  if (rawPayload.trim().startsWith('{')) {
+    try {
+      const obj = JSON.parse(rawPayload)
+      const g = obj.gps || obj
+      const directLat = parseNum(g.latitude ?? g.lat, NaN)
+      const directLon = parseNum(g.longitude ?? g.lon ?? g.lng, NaN)
+      if (!isNaN(directLat) && !isNaN(directLon)) {
+        const speed = parseNum(g.speed_kmph ?? g.speedKmph ?? g.speed, 0)
+        const heading = parseNum(g.heading_deg ?? g.headingDeg ?? g.heading ?? g.course, 0)
+        const satellites = parseNum(g.satellites ?? g.sats, 0)
+        const altitude = parseNum(g.altitude_m ?? g.altitudeM ?? g.altitude ?? g.alt, 0)
+        const hdop = parseNum(g.hdop, 1.0)
+        const isFixed = directLat !== 0 || directLon !== 0 || Boolean(g.isFixed || g.status === 'FIXED')
+        return {
+          latitude: directLat,
+          longitude: directLon,
+          speed,
+          heading,
+          satellites,
+          altitude,
+          hdop,
+          fixType: isFixed ? (g.fix_type || g.fixType || '3D') : 'NONE',
+          isFixed,
+          rawNmea: typeof (obj.nmea || obj.raw) === 'string' ? String(obj.nmea || obj.raw) : rawPayload.trim(),
+        }
+      }
+    } catch {}
+  }
+
+  const nmeaText = extractNmeaText(rawPayload)
+  const lines = nmeaText
+    .split(/\r?\n/)
+    .map((l) => {
+      const idx = l.indexOf('$')
+      return idx >= 0 ? l.substring(idx).trim() : ''
+    })
+    .filter((l) => l.startsWith('$'))
+
   if (lines.length === 0) return null
 
   let latitude = 0
@@ -41,37 +118,90 @@ function parseNmeaPayload(rawPayload: string): { latitude: number; longitude: nu
   let speed = 0
   let heading = 0
   let satellites = 0
+  let hdop = 1.0
   let fixQuality = 0
   let rmcValid = false
+  let gllValid = false
+  let gsaFixMode = 1
 
   for (const line of lines) {
     const cleanLine = line.split('*')[0]
     const parts = cleanLine.split(',')
-    const sentenceType = parts[0].substring(3)
+    if (!parts[0] || parts[0].length < 6) continue
+    const sentenceType = parts[0].substring(3).toUpperCase()
 
     if (sentenceType === 'GGA') {
       if (parts[2] && parts[3] && parts[4] && parts[5]) {
-        latitude = parseNmeaCoord(parts[2], parts[3])
-        longitude = parseNmeaCoord(parts[4], parts[5])
+        const lat = parseNmeaCoord(parts[2], parts[3])
+        const lon = parseNmeaCoord(parts[4], parts[5])
+        if (lat !== 0 || lon !== 0) {
+          latitude = lat
+          longitude = lon
+        }
       }
-      fixQuality = parseInt(parts[6] || '0', 10)
-      satellites = parseInt(parts[7] || '0', 10)
-      altitude = parseFloat(parts[9] || '0')
+      fixQuality = parseInt(parts[6] || '0', 10) || 0
+      satellites = parseInt(parts[7] || '0', 10) || satellites
+      const parsedHdop = parseFloat(parts[8] || '')
+      if (!isNaN(parsedHdop)) hdop = parsedHdop
+      const parsedAlt = parseFloat(parts[9] || '')
+      if (!isNaN(parsedAlt)) altitude = parsedAlt
     } else if (sentenceType === 'RMC') {
       if (parts[2] === 'A') rmcValid = true
       if (parts[3] && parts[4] && parts[5] && parts[6]) {
-        latitude = parseNmeaCoord(parts[3], parts[4])
-        longitude = parseNmeaCoord(parts[5], parts[6])
+        const lat = parseNmeaCoord(parts[3], parts[4])
+        const lon = parseNmeaCoord(parts[5], parts[6])
+        if (lat !== 0 || lon !== 0) {
+          latitude = lat
+          longitude = lon
+        }
       }
       const speedKnots = parseFloat(parts[7] || '0')
       if (!isNaN(speedKnots)) speed = parseFloat((speedKnots * 1.852).toFixed(2))
       const cog = parseFloat(parts[8] || '0')
       if (!isNaN(cog)) heading = parseFloat(cog.toFixed(1))
+    } else if (sentenceType === 'GLL') {
+      if (parts[6] === 'A') gllValid = true
+      if (parts[1] && parts[2] && parts[3] && parts[4]) {
+        const lat = parseNmeaCoord(parts[1], parts[2])
+        const lon = parseNmeaCoord(parts[3], parts[4])
+        if (lat !== 0 || lon !== 0) {
+          latitude = lat
+          longitude = lon
+        }
+      }
+    } else if (sentenceType === 'VTG') {
+      const cog = parseFloat(parts[1] || '')
+      if (!isNaN(cog)) heading = parseFloat(cog.toFixed(1))
+      const speedKmh = parseFloat(parts[7] || '')
+      if (!isNaN(speedKmh)) speed = parseFloat(speedKmh.toFixed(2))
+    } else if (sentenceType === 'GSA') {
+      const mode = parseInt(parts[2] || '1', 10)
+      if (!isNaN(mode)) gsaFixMode = mode
+      const parsedHdop = parseFloat(parts[16] || '')
+      if (!isNaN(parsedHdop)) hdop = parsedHdop
+    } else if (sentenceType === 'GSV') {
+      const satsInView = parseInt(parts[3] || '0', 10)
+      if (!isNaN(satsInView) && satsInView > satellites) {
+        satellites = satsInView
+      }
     }
   }
 
-  const isFixed = fixQuality > 0 || rmcValid
-  return { latitude, longitude, speed, heading, satellites, altitude, isFixed }
+  const isFixed = fixQuality > 0 || rmcValid || gllValid || (latitude !== 0 && longitude !== 0)
+  const fixType = gsaFixMode === 3 ? '3D' : gsaFixMode === 2 ? '2D' : isFixed ? '3D' : 'NONE'
+
+  return {
+    latitude,
+    longitude,
+    speed,
+    heading,
+    satellites,
+    altitude,
+    hdop,
+    fixType,
+    isFixed,
+    rawNmea: lines.join('\n'),
+  }
 }
 
 function parseNum(v: any, fallback = 0): number {
@@ -232,7 +362,11 @@ function handleMqttMessage(topic: string, messageBuffer: Buffer) {
           cleanRawStatus.includes('ERROR'))
     )
 
-    const isDeviceAck = (isAckTopic || hasDeviceStatus) && !topic.endsWith('/metrics')
+    const isDeviceAck =
+      (isAckTopic || hasDeviceStatus) &&
+      !topic.endsWith('/metrics') &&
+      !topic.endsWith('/gps/nmea') &&
+      !topic.includes('/gps/')
 
     if (isDeviceAck) {
       console.log(`[MQTT OTA ACK] Received on topic "${topic}": ${rawPayload}`)
@@ -348,7 +482,7 @@ function handleMqttMessage(topic: string, messageBuffer: Buffer) {
 
       try {
         const parsed = parseNmeaPayload(rawPayload)
-        if (parsed && (parsed.latitude !== 0 || parsed.longitude !== 0 || parsed.isFixed)) {
+        if (parsed) {
           let currentData: any = null
           try {
             if (existing) currentData = JSON.parse(existing.data)
@@ -360,28 +494,98 @@ function handleMqttMessage(topic: string, messageBuffer: Buffer) {
             status: 'online',
             motionState: parsed.speed > 1.5 ? 'moving' : 'stationary',
             lastSeen: now,
-            device: { imei, modelId: 'GW1NS-4' },
-            power: { batteryVoltage: 4.2, batteryPercentage: 100 },
-            cellular: { operator: 'Cellular', signal: 'GOOD', signalQuality: 4, rssi: 25 },
-            accelerometer: { status: 'OK', motion: parsed.speed > 1.5 },
+            device: {
+              imei,
+              modelId: 'GW1NS-4',
+              serialNumber: '',
+              appVersion: 'WMZ_DEV_1.0.2',
+              sdkVersion: 'WM_SDK_C_261008',
+              hardwareVersion: 'Z636_V1',
+              bootReason: 'nmea-uplink',
+              uptimeSec: 0,
+            },
+            power: {
+              batteryVoltage: 4.2,
+              batteryMv: 4200,
+              batteryPercentage: 100,
+              isCharging: false,
+              isUsbConnected: false,
+              isExternalPower: false,
+              extPowerVoltage: '',
+              isLowBattery: false,
+            },
+            cellular: {
+              operator: 'Cellular',
+              networkType: 'LTE',
+              rssi: 25,
+              rsrp: 0,
+              rsrq: 0,
+              sinr: 0,
+              signal: 'GOOD',
+              signalQuality: 4,
+              band: '3',
+              cellId: '',
+              tac: '',
+              mcc: '404',
+              mnc: '02',
+              imsi: '',
+              ip4: '',
+              ip6: '',
+            },
+            accelerometer: {
+              status: 'OK',
+              motion: parsed.speed > 1.5,
+              xG: 0,
+              yG: 0,
+              zG: -1.0,
+              harshBrakingCount: 0,
+              harshAccelerationCount: 0,
+              sharpTurnCount: 0,
+              impactCount: 0,
+              drivingScore: 100,
+            },
+            rtc: now,
+          }
+
+          const hasCoords = parsed.latitude !== 0 || parsed.longitude !== 0
+          const prevLat = Number(updated.gps?.latitude) || 0
+          const prevLon = Number(updated.gps?.longitude) || 0
+          const effectiveLat = hasCoords ? parsed.latitude : prevLat
+          const effectiveLon = hasCoords ? parsed.longitude : prevLon
+
+          updated.status = 'online'
+          updated.lastSeen = now
+          updated.rtc = now
+          updated.motionState = parsed.speed > 1.5 ? 'moving' : 'stationary'
+          if (updated.accelerometer) {
+            updated.accelerometer.motion = parsed.speed > 1.5
           }
 
           updated.gps = {
+            ...(updated.gps || {}),
             status: parsed.isFixed ? 'FIXED' : 'SEARCHING',
             isFixed: parsed.isFixed,
-            latitude: parsed.latitude,
-            longitude: parsed.longitude,
-            altitudeM: parsed.altitude,
+            latitude: effectiveLat,
+            longitude: effectiveLon,
+            altitudeM: parsed.altitude || updated.gps?.altitudeM || 0,
             speedKmph: parsed.speed,
             headingDeg: parsed.heading,
             satellites: parsed.satellites,
-            accuracyM: 3.0,
-            fixType: '3D',
-            lastFix: now,
-            location: `${parsed.latitude.toFixed(5)}, ${parsed.longitude.toFixed(5)}`,
+            hdop: parsed.hdop,
+            accuracyM: parseFloat(Math.max(1.5, parsed.hdop * 2.5).toFixed(1)),
+            fixType: parsed.fixType,
+            lastFix: parsed.isFixed ? now : (updated.gps?.lastFix || now),
+            location:
+              effectiveLat !== 0 || effectiveLon !== 0
+                ? `${effectiveLat.toFixed(5)}, ${effectiveLon.toFixed(5)}`
+                : 'Searching Satellites',
+            rawNmea: parsed.rawNmea,
+            sourceTopic: topic,
           }
-          updated.lastSeen = now
-          updated.motionState = parsed.speed > 1.5 ? 'moving' : 'stationary'
+
+          console.log(
+            `[MQTT NMEA] ${imei} (${topic}): Lat=${effectiveLat}, Lon=${effectiveLon}, Sats=${parsed.satellites}, Fixed=${parsed.isFixed}`
+          )
 
           db.prepare(`
             INSERT INTO devices (deviceId, deviceName, status, lastSeen, data, updatedAt)
@@ -393,7 +597,7 @@ function handleMqttMessage(topic: string, messageBuffer: Buffer) {
               updatedAt = excluded.updatedAt
           `).run(imei, updated.deviceName, 'online', now, JSON.stringify(updated), now)
 
-          if (parsed.latitude !== 0 && parsed.longitude !== 0) {
+          if (hasCoords) {
             db.prepare(`
               INSERT INTO device_history 
               (deviceId, latitude, longitude, altitude, speed, heading, accuracy, satellites,
@@ -406,12 +610,12 @@ function handleMqttMessage(topic: string, messageBuffer: Buffer) {
               parsed.altitude,
               parsed.speed,
               parsed.heading,
-              3.0,
+              updated.gps.accuracyM || 3.0,
               parsed.satellites,
               updated.power?.batteryPercentage || 100,
               updated.power?.batteryVoltage || 4.2,
-              4,
-              25,
+              updated.cellular?.signalQuality || 4,
+              updated.cellular?.rssi || 25,
               now
             )
           }
@@ -601,6 +805,92 @@ function seedBaselineDevice() {
     `).run(activeImei, activeTracker.deviceName, 'online', activeNow, JSON.stringify(activeTracker), activeNow)
 
     console.log(`[MQTT] Seeded baseline GPS device ${imei} into database`)
+
+    // Register NMEA tracker 861185084122941 if not already persisted from live MQTT
+    const nmeaImei = '861185084122941'
+    const existingNmea = db.prepare('SELECT * FROM devices WHERE deviceId = ?').get(nmeaImei)
+    if (!existingNmea) {
+      const nmeaTracker = {
+        deviceId: nmeaImei,
+        deviceName: `GW1NS-4 (${nmeaImei})`,
+        status: 'offline',
+        motionState: 'stationary',
+        lastSeen: '',
+        device: {
+          imei: nmeaImei,
+          modelId: 'GW1NS-4',
+          serialNumber: '',
+          appVersion: 'WMZ_DEV_1.0.2',
+          sdkVersion: 'WM_SDK_C_261008',
+          hardwareVersion: 'Z636_V1',
+          bootReason: 'nmea-uplink',
+          uptimeSec: 0,
+        },
+        power: {
+          batteryVoltage: 4.2,
+          batteryMv: 4200,
+          batteryPercentage: 100,
+          isCharging: false,
+          isUsbConnected: false,
+          isExternalPower: false,
+          extPowerVoltage: '',
+          isLowBattery: false,
+        },
+        cellular: {
+          operator: 'Cellular',
+          networkType: 'LTE',
+          rssi: 25,
+          rsrp: 0,
+          rsrq: 0,
+          sinr: 0,
+          signal: 'GOOD',
+          signalQuality: 4,
+          band: '3',
+          cellId: '',
+          tac: '',
+          mcc: '404',
+          mnc: '02',
+          imsi: '',
+          ip4: '',
+          ip6: '',
+        },
+        gps: {
+          status: 'AWAITING_NMEA',
+          isFixed: false,
+          latitude: 0,
+          longitude: 0,
+          altitudeM: 0,
+          speedKmph: 0,
+          headingDeg: 0,
+          satellites: 0,
+          hdop: 1.0,
+          accuracyM: 3.0,
+          fixType: 'NONE',
+          lastFix: '',
+          location: 'Awaiting NMEA packet',
+          sourceTopic: TOPIC_TARGET_GPS_NMEA,
+          rawNmea: '',
+        },
+        accelerometer: {
+          status: 'OK',
+          motion: false,
+          xG: 0,
+          yG: 0,
+          zG: -1.0,
+          harshBrakingCount: 0,
+          harshAccelerationCount: 0,
+          sharpTurnCount: 0,
+          impactCount: 0,
+          drivingScore: 100,
+        },
+        rtc: activeNow,
+      }
+      db.prepare(`
+        INSERT INTO devices (deviceId, deviceName, status, lastSeen, data, updatedAt)
+        VALUES (?, ?, ?, ?, ?, ?)
+      `).run(nmeaImei, nmeaTracker.deviceName, 'offline', '', JSON.stringify(nmeaTracker), activeNow)
+      console.log(`[MQTT] Registered NMEA tracker ${nmeaImei} on topic ${TOPIC_TARGET_GPS_NMEA}`)
+    }
   } catch (err) {
     console.error('[MQTT] Seed error:', err)
   }
@@ -641,6 +931,7 @@ export function initMqttService(broadcast: (event: string, data: unknown) => voi
         TOPIC_WEGW_OTA_ACK,
         'wegw/+/status',
         TOPIC_LEGACY_GPS_UPLINK,
+        TOPIC_TARGET_GPS_NMEA,
         TOPIC_ROOT_ACK,
         TOPIC_PLUS_ACK,
         '+/+/ack',
@@ -760,5 +1051,6 @@ export function getMqttStatus() {
     connected: Boolean(mqttClient && mqttClient.connected),
     endpoint: AWS_IOT_ENDPOINT,
     topic: TOPIC_SOUNDBOX_METRICS,
+    nmeaTopic: TOPIC_TARGET_GPS_NMEA,
   }
 }

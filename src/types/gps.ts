@@ -53,6 +53,8 @@ export interface GpsInfo {
   fixType: '3D' | '2D' | 'NONE' | string
   lastFix: string
   location: string
+  rawNmea?: string
+  sourceTopic?: string
 }
 
 export interface AccelerometerInfo {
