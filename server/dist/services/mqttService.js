@@ -26,6 +26,7 @@ const TOPIC_LEGACY_GPS_UPLINK = 'wegw/+/gps/nmea';
 const TOPIC_TARGET_GPS_NMEA = 'wegw/861185084122941/gps/nmea';
 let mqttClient = null;
 let broadcastFn = null;
+const recentNmeaDedupe = new Map();
 function parseNmeaCoord(val, dir) {
     if (!val || !dir)
         return 0;
@@ -118,11 +119,13 @@ function parseNmeaPayload(rawPayload) {
     let rmcValid = false;
     let gllValid = false;
     let gsaFixMode = 1;
+    const gsvSatsByTalker = new Map();
     for (const line of lines) {
         const cleanLine = line.split('*')[0];
         const parts = cleanLine.split(',');
         if (!parts[0] || parts[0].length < 6)
             continue;
+        const talker = parts[0].substring(1, 3).toUpperCase();
         const sentenceType = parts[0].substring(3).toUpperCase();
         if (sentenceType === 'GGA') {
             if (parts[2] && parts[3] && parts[4] && parts[5]) {
@@ -190,10 +193,18 @@ function parseNmeaPayload(rawPayload) {
         }
         else if (sentenceType === 'GSV') {
             const satsInView = parseInt(parts[3] || '0', 10);
-            if (!isNaN(satsInView) && satsInView > satellites) {
-                satellites = satsInView;
+            if (!isNaN(satsInView) && satsInView > 0) {
+                const prev = gsvSatsByTalker.get(talker) || 0;
+                if (satsInView > prev)
+                    gsvSatsByTalker.set(talker, satsInView);
             }
         }
+    }
+    if (satellites === 0 && gsvSatsByTalker.size > 0) {
+        let totalInView = 0;
+        for (const c of gsvSatsByTalker.values())
+            totalInView += c;
+        satellites = totalInView;
     }
     const isFixed = fixQuality > 0 || rmcValid || gllValid || (latitude !== 0 && longitude !== 0);
     const fixType = gsaFixMode === 3 ? '3D' : gsaFixMode === 2 ? '2D' : isFixed ? '3D' : 'NONE';
@@ -448,6 +459,13 @@ function handleMqttMessage(topic, messageBuffer) {
             const imei = nmeaMatch[1];
             if (imei.startsWith('86750908') || imei === '867509082945058' || imei === '861185084200101')
                 return;
+            // Deduplicate overlapping wildcard + explicit topic deliveries within 1s
+            const nowMs = Date.now();
+            const lastSeenEntry = recentNmeaDedupe.get(imei);
+            if (lastSeenEntry && lastSeenEntry.payload === rawPayload && nowMs - lastSeenEntry.ts < 1000) {
+                return;
+            }
+            recentNmeaDedupe.set(imei, { payload: rawPayload, ts: nowMs });
             const existing = db.prepare('SELECT * FROM devices WHERE deviceId = ?').get(imei);
             try {
                 const parsed = parseNmeaPayload(rawPayload);

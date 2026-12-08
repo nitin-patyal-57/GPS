@@ -18,6 +18,7 @@ const TOPIC_TARGET_GPS_NMEA = 'wegw/861185084122941/gps/nmea'
 
 let mqttClient: mqtt.MqttClient | null = null
 let broadcastFn: ((event: string, data: unknown) => void) | null = null
+const recentNmeaDedupe = new Map<string, { payload: string; ts: number }>()
 
 interface ParsedNmeaResult {
   latitude: number
@@ -123,11 +124,13 @@ function parseNmeaPayload(rawPayload: string): ParsedNmeaResult | null {
   let rmcValid = false
   let gllValid = false
   let gsaFixMode = 1
+  const gsvSatsByTalker = new Map<string, number>()
 
   for (const line of lines) {
     const cleanLine = line.split('*')[0]
     const parts = cleanLine.split(',')
     if (!parts[0] || parts[0].length < 6) continue
+    const talker = parts[0].substring(1, 3).toUpperCase()
     const sentenceType = parts[0].substring(3).toUpperCase()
 
     if (sentenceType === 'GGA') {
@@ -181,10 +184,17 @@ function parseNmeaPayload(rawPayload: string): ParsedNmeaResult | null {
       if (!isNaN(parsedHdop)) hdop = parsedHdop
     } else if (sentenceType === 'GSV') {
       const satsInView = parseInt(parts[3] || '0', 10)
-      if (!isNaN(satsInView) && satsInView > satellites) {
-        satellites = satsInView
+      if (!isNaN(satsInView) && satsInView > 0) {
+        const prev = gsvSatsByTalker.get(talker) || 0
+        if (satsInView > prev) gsvSatsByTalker.set(talker, satsInView)
       }
     }
+  }
+
+  if (satellites === 0 && gsvSatsByTalker.size > 0) {
+    let totalInView = 0
+    for (const c of gsvSatsByTalker.values()) totalInView += c
+    satellites = totalInView
   }
 
   const isFixed = fixQuality > 0 || rmcValid || gllValid || (latitude !== 0 && longitude !== 0)
@@ -478,6 +488,15 @@ function handleMqttMessage(topic: string, messageBuffer: Buffer) {
     if (nmeaMatch) {
       const imei = nmeaMatch[1]
       if (imei.startsWith('86750908') || imei === '867509082945058' || imei === '861185084200101') return
+
+      // Deduplicate overlapping wildcard + explicit topic deliveries within 1s
+      const nowMs = Date.now()
+      const lastSeenEntry = recentNmeaDedupe.get(imei)
+      if (lastSeenEntry && lastSeenEntry.payload === rawPayload && nowMs - lastSeenEntry.ts < 1000) {
+        return
+      }
+      recentNmeaDedupe.set(imei, { payload: rawPayload, ts: nowMs })
+
       const existing = db.prepare('SELECT * FROM devices WHERE deviceId = ?').get(imei) as any
 
       try {

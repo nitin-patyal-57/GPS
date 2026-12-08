@@ -1,6 +1,27 @@
-import { config } from './config'
+import { config, RENDER_BACKEND_URL } from './config'
 import type { GpsDevice, GpsAlert, LocationHistoryEntry } from '@/types/gps'
 import { BASELINE_GPS_DEVICE, ACTIVE_GPS_DEVICE } from './baselineDevice'
+
+async function fetchWithFallback(pathWithQuery: string, init?: RequestInit, timeoutMs = 15000): Promise<Response> {
+  const primaryUrl = `${config.apiUrl}${pathWithQuery}`
+  try {
+    const res = await fetch(primaryUrl, {
+      ...init,
+      signal: AbortSignal.timeout(timeoutMs),
+    })
+    if (res.ok) return res
+    throw new Error(`HTTP ${res.status}`)
+  } catch (err) {
+    // When running locally without the local backend server, fall back to Render backend
+    if (config.apiUrl && config.apiUrl.includes('localhost') && RENDER_BACKEND_URL) {
+      return fetch(`${RENDER_BACKEND_URL}${pathWithQuery}`, {
+        ...init,
+        signal: AbortSignal.timeout(timeoutMs),
+      })
+    }
+    throw err
+  }
+}
 
 export const DEMO_DEVICE_IDS = new Set(['867509082945058', '861185084200101'])
 const STORAGE_CUSTOM_KEY = 'custom_gps_devices'
@@ -100,14 +121,12 @@ export const gpsService = {
     let serverDevices: GpsDevice[] = []
 
     try {
-      const url = `${config.apiUrl}/api/devices?_t=${Date.now()}`
-      const res = await fetch(url, {
+      const res = await fetchWithFallback(`/api/devices?_t=${Date.now()}`, {
         cache: 'no-store',
         headers: {
           'Cache-Control': 'no-cache, no-store, must-revalidate',
           Pragma: 'no-cache',
         },
-        signal: AbortSignal.timeout(3500),
       })
       if (res.ok) {
         const data = await res.json()
@@ -118,7 +137,7 @@ export const gpsService = {
         }
       }
     } catch {
-      // Local/cloud server offline, fallback
+      // Server offline, fallback
     }
 
     // Combine server devices + local custom devices
@@ -163,14 +182,12 @@ export const gpsService = {
     if (deleted.has(id)) return undefined
 
     try {
-      const url = `${config.apiUrl}/api/devices/${id}?_t=${Date.now()}`
-      const res = await fetch(url, {
+      const res = await fetchWithFallback(`/api/devices/${id}?_t=${Date.now()}`, {
         cache: 'no-store',
         headers: {
           'Cache-Control': 'no-cache, no-store, must-revalidate',
           Pragma: 'no-cache',
         },
-        signal: AbortSignal.timeout(3500),
       })
       if (res.ok) {
         const device = await res.json()
@@ -333,16 +350,13 @@ export const gpsService = {
     if (deleted.has(deviceId)) return []
 
     try {
-      const base = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3001'
-      const url = new URL(`${config.apiUrl || ''}/api/devices/${deviceId}/history`, base)
-      url.searchParams.set('_t', String(Date.now()))
-      if (from) url.searchParams.set('from', from)
-      if (to) url.searchParams.set('to', to)
+      const params = new URLSearchParams({ _t: String(Date.now()) })
+      if (from) params.set('from', from)
+      if (to) params.set('to', to)
 
-      const res = await fetch(url.toString(), {
+      const res = await fetchWithFallback(`/api/devices/${deviceId}/history?${params.toString()}`, {
         cache: 'no-store',
         headers: { 'Cache-Control': 'no-cache, no-store' },
-        signal: AbortSignal.timeout(3500),
       })
       if (res.ok) {
         const rows = await res.json()
@@ -372,11 +386,9 @@ export const gpsService = {
   async getAlerts(): Promise<GpsAlert[]> {
     const deleted = getDeletedDeviceIds()
     try {
-      const url = `${config.apiUrl}/api/alerts?_t=${Date.now()}`
-      const res = await fetch(url, {
+      const res = await fetchWithFallback(`/api/alerts?_t=${Date.now()}`, {
         cache: 'no-store',
         headers: { 'Cache-Control': 'no-cache, no-store' },
-        signal: AbortSignal.timeout(3500),
       })
       if (res.ok) {
         const alerts: GpsAlert[] = await res.json()

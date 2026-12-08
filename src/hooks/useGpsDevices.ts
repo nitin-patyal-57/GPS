@@ -35,7 +35,7 @@ export function useGpsDevices() {
     fetchDevices()
   }, [fetchDevices, refreshCount])
 
-  // Real-time WebSocket updates
+  // Real-time WebSocket updates + resilient polling fallback
   useEffect(() => {
     const unsubscribe = realtimeGpsService.subscribeToDeviceUpdates((deviceId, updatedDevice) => {
       // Strictly ignore decommissioned demo devices and user-deleted devices
@@ -63,8 +63,22 @@ export function useGpsDevices() {
       })
     })
 
-    return () => unsubscribe()
-  }, [])
+    const unsubscribeConnect = realtimeGpsService.subscribeToConnection(() => {
+      fetchDevices()
+    })
+
+    const pollInterval = setInterval(() => {
+      if (!realtimeGpsService.getStatus().connected) {
+        fetchDevices()
+      }
+    }, 4000)
+
+    return () => {
+      unsubscribe()
+      unsubscribeConnect()
+      clearInterval(pollInterval)
+    }
+  }, [fetchDevices])
 
   const addDevice = useCallback(
     async (params: { imei: string; deviceName?: string; modelId?: string }) => {
@@ -129,7 +143,7 @@ export function useGpsDevice(deviceId: string) {
     fetchDevice()
   }, [fetchDevice, refreshCount])
 
-  // Real-time device update
+  // Real-time device update + resilient polling fallback
   useEffect(() => {
     if (!deviceId || isIgnoredDevice(deviceId)) return
     const unsubscribe = realtimeGpsService.subscribeToDeviceUpdates((id, updatedDevice) => {
@@ -137,8 +151,20 @@ export function useGpsDevice(deviceId: string) {
         setDevice((prev) => (prev ? { ...prev, ...updatedDevice } : updatedDevice))
       }
     })
-    return () => unsubscribe()
-  }, [deviceId])
+    const unsubscribeConnect = realtimeGpsService.subscribeToConnection(() => {
+      fetchDevice()
+    })
+    const pollInterval = setInterval(() => {
+      if (!realtimeGpsService.getStatus().connected) {
+        fetchDevice()
+      }
+    }, 4000)
+    return () => {
+      unsubscribe()
+      unsubscribeConnect()
+      clearInterval(pollInterval)
+    }
+  }, [deviceId, fetchDevice])
 
   return { device, loading, error, refetch: fetchDevice }
 }

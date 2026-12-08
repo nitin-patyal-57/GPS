@@ -1,9 +1,10 @@
-import { config } from './config'
+import { config, RENDER_WS_URL } from './config'
 import type { GpsDevice, GpsAlert } from '@/types/gps'
 
 type DeviceUpdateCallback = (deviceId: string, data: GpsDevice) => void
 type AlertCallback = (alert: GpsAlert) => void
 type OtaCallback = (data: any) => void
+type ConnectCallback = () => void
 
 class RealtimeGpsService {
   private ws: WebSocket | null = null
@@ -11,7 +12,9 @@ class RealtimeGpsService {
   private deviceCallbacks: Set<DeviceUpdateCallback> = new Set()
   private alertCallbacks: Set<AlertCallback> = new Set()
   private otaCallbacks: Set<OtaCallback> = new Set()
+  private connectCallbacks: Set<ConnectCallback> = new Set()
   private isConnected = false
+  private useRemoteFallback = false
 
   constructor() {
     this.connect()
@@ -21,16 +24,19 @@ class RealtimeGpsService {
     if (typeof window === 'undefined') return
 
     try {
-      const wsUrl = config.wsUrl
+      const wsUrl = this.useRemoteFallback ? RENDER_WS_URL : config.wsUrl
+      let openedThisAttempt = false
       this.ws = new WebSocket(wsUrl)
 
       this.ws.onopen = () => {
+        openedThisAttempt = true
         this.isConnected = true
         console.log(`[WebSocket] Connected to GPS Telemetry Server: ${wsUrl}`)
         if (this.reconnectTimer) {
           clearTimeout(this.reconnectTimer)
           this.reconnectTimer = null
         }
+        this.connectCallbacks.forEach((cb) => cb())
       }
 
       this.ws.onmessage = (event) => {
@@ -52,6 +58,10 @@ class RealtimeGpsService {
       this.ws.onclose = () => {
         this.isConnected = false
         this.ws = null
+        // If local ws://localhost:3001/ws failed before opening, fall back to Render WebSocket
+        if (!openedThisAttempt && config.wsUrl.includes('localhost') && !this.useRemoteFallback) {
+          this.useRemoteFallback = true
+        }
         if (!this.reconnectTimer) {
           this.reconnectTimer = setTimeout(() => {
             this.reconnectTimer = null
@@ -67,6 +77,13 @@ class RealtimeGpsService {
       }
     } catch {
       // Backend offline, fallback to graceful polling
+    }
+  }
+
+  public subscribeToConnection(callback: ConnectCallback): () => void {
+    this.connectCallbacks.add(callback)
+    return () => {
+      this.connectCallbacks.delete(callback)
     }
   }
 
