@@ -102,11 +102,7 @@ export function GpsLiveMapCard({ device, height = 'h-[460px]' }: GpsLiveMapCardP
               <div className="flex items-center gap-2">
                 <span className="text-rose-400 font-bold uppercase tracking-wider">OFFLINE</span>
                 <span className="text-slate-600">|</span>
-                <span className="text-slate-300 font-mono text-xs">{speed.toFixed(1)} km/h</span>
-                <span className="text-slate-600">|</span>
-                <span className="text-slate-300 text-xs">
-                  {device.gps?.satellites ?? 0} Sats
-                </span>
+                <span className="text-slate-400 font-mono text-xs">No Live Data</span>
               </div>
             </div>
           ) : isMoving ? (
@@ -148,8 +144,8 @@ export function GpsLiveMapCard({ device, height = 'h-[460px]' }: GpsLiveMapCardP
 
           {/* Accelerometer Vibration Badge */}
           <div className="hidden sm:flex items-center gap-1.5 rounded-xl bg-slate-900/90 px-3 py-2 text-[11px] font-medium text-slate-300 shadow-md backdrop-blur-md border border-slate-700/60">
-            <Activity className={`h-3.5 w-3.5 ${motionDetected ? 'text-emerald-400 animate-pulse' : 'text-slate-400'}`} />
-            <span>{motionDetected ? 'Motion: Active' : 'Motion: Resting'}</span>
+            <Activity className={`h-3.5 w-3.5 ${isOnline && motionDetected ? 'text-emerald-400 animate-pulse' : 'text-slate-400'}`} />
+            <span>{!isOnline ? 'Motion: Offline' : motionDetected ? 'Motion: Active' : 'Motion: Resting'}</span>
           </div>
         </div>
 
@@ -212,22 +208,28 @@ export function GpsLiveMapCard({ device, height = 'h-[460px]' }: GpsLiveMapCardP
           <div className="flex items-center gap-1.5">
             <Gauge className="h-4 w-4 text-emerald-400" />
             <span className="text-slate-400">Speed:</span>
-            <span className="font-mono font-bold">{speed.toFixed(1)} km/h</span>
+            <span className="font-mono font-bold">{isOnline ? `${speed.toFixed(1)} km/h` : '--'}</span>
           </div>
           <div className="flex items-center gap-1.5">
             <Satellite className="h-4 w-4 text-blue-400" />
             <span className="text-slate-400">Accuracy:</span>
-            <span className="font-mono font-bold">{device.gps?.accuracyM ?? 0}m ({device.gps?.satellites ?? 0} Sats)</span>
+            <span className="font-mono font-bold">
+              {isOnline ? `${device.gps?.accuracyM ?? 0}m (${device.gps?.satellites ?? 0} Sats)` : '--'}
+            </span>
           </div>
           <div className="flex items-center gap-1.5">
             <Battery className="h-4 w-4 text-emerald-400" />
             <span className="text-slate-400">Battery:</span>
-            <span className="font-mono font-bold">{device.power?.batteryPercentage}% ({device.power?.batteryVoltage}V)</span>
+            <span className="font-mono font-bold">
+              {isOnline ? `${device.power?.batteryPercentage}% (${device.power?.batteryVoltage}V)` : '--'}
+            </span>
           </div>
           <div className="flex items-center gap-1.5">
-            <Radio className="h-4 w-4 text-purple-400" />
+            <Radio className={`h-4 w-4 ${isOnline ? 'text-purple-400' : 'text-rose-400'}`} />
             <span className="text-slate-400">Cellular:</span>
-            <span className="font-mono font-bold">{device.cellular?.signal} ({device.cellular?.operator})</span>
+            <span className={`font-mono font-bold ${!isOnline ? 'text-rose-400' : ''}`}>
+              {isOnline ? `${device.cellular?.signal} (${device.cellular?.operator})` : 'NO SIGNAL (Offline)'}
+            </span>
           </div>
         </div>
       </div>

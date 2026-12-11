@@ -142,14 +142,17 @@ export default function LiveMapPage() {
                 </div>
                 <p className="font-mono text-xs text-slate-400">IMEI: {selectedDevice.deviceId}</p>
                 <div className="mt-2 flex items-center gap-4 text-xs">
-                  <span className="flex items-center gap-1 font-mono font-bold text-emerald-400">
-                    <Gauge className="h-3.5 w-3.5" /> {(selectedDevice.gps?.speedKmph || 0).toFixed(1)} km/h
+                  <span className={`flex items-center gap-1 font-mono font-bold ${isDeviceMqttOnline(selectedDevice.lastSeen) ? 'text-emerald-400' : 'text-slate-400'}`}>
+                    <Gauge className="h-3.5 w-3.5" />{' '}
+                    {isDeviceMqttOnline(selectedDevice.lastSeen) ? `${(selectedDevice.gps?.speedKmph || 0).toFixed(1)} km/h` : '--'}
                   </span>
                   <span className="flex items-center gap-1 text-slate-300">
-                    <Compass className="h-3.5 w-3.5 text-blue-400" /> {Math.round(selectedDevice.gps?.headingDeg || 0)}° ({getHeadingDirection(selectedDevice.gps?.headingDeg || 0)})
+                    <Compass className="h-3.5 w-3.5 text-blue-400" />{' '}
+                    {isDeviceMqttOnline(selectedDevice.lastSeen) ? `${Math.round(selectedDevice.gps?.headingDeg || 0)}° (${getHeadingDirection(selectedDevice.gps?.headingDeg || 0)})` : '--'}
                   </span>
                   <span className="flex items-center gap-1 text-slate-300">
-                    <Satellite className="h-3.5 w-3.5 text-purple-400" /> {selectedDevice.gps?.satellites ?? 0} Sats
+                    <Satellite className="h-3.5 w-3.5 text-purple-400" />{' '}
+                    {isDeviceMqttOnline(selectedDevice.lastSeen) ? `${selectedDevice.gps?.satellites ?? 0} Sats` : '--'}
                   </span>
                 </div>
               </div>

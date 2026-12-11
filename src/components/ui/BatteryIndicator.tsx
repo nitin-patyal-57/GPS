@@ -7,6 +7,7 @@ interface BatteryIndicatorProps {
   voltage?: number
   size?: 'sm' | 'md' | 'lg'
   showLabel?: boolean
+  offline?: boolean
   className?: string
 }
 
@@ -16,9 +17,11 @@ export default function BatteryIndicator({
   voltage,
   size = 'md',
   showLabel = false,
+  offline = false,
   className,
 }: BatteryIndicatorProps) {
   const getIcon = () => {
+    if (offline) return <Battery className="h-full w-full text-slate-400" />
     if (isCharging) return <BatteryCharging className="h-full w-full text-emerald-500 animate-pulse" />
     if (level <= 20) return <BatteryLow className="h-full w-full text-red-500" />
     if (level <= 60) return <BatteryMedium className="h-full w-full text-amber-500" />
@@ -33,11 +36,18 @@ export default function BatteryIndicator({
   }
 
   return (
-    <div className={cn('inline-flex items-center gap-1.5 font-medium', sizes[size], className)}>
+    <div
+      className={cn('inline-flex items-center gap-1.5 font-medium', sizes[size], className)}
+      title={offline ? `Offline (Last recorded: ${level}%)` : undefined}
+    >
       <div className={cn(sizes[size])}>{getIcon()}</div>
       {showLabel && (
-        <span className="tabular-nums">
-          {level}%{voltage !== undefined && <span className="text-slate-400 font-normal ml-1">({voltage.toFixed(2)}V)</span>}
+        <span className={cn('tabular-nums', offline && 'text-slate-400')}>
+          {offline ? '--' : (
+            <>
+              {level}%{voltage !== undefined && <span className="text-slate-400 font-normal ml-1">({voltage.toFixed(2)}V)</span>}
+            </>
+          )}
         </span>
       )}
     </div>

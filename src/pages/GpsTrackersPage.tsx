@@ -248,29 +248,33 @@ export default function GpsTrackersPage() {
                     <div className="rounded-lg bg-slate-50 p-2 dark:bg-slate-800">
                       <span className="text-[10px] text-slate-400 block">Speed</span>
                       <span className="font-bold font-mono text-xs text-slate-800 dark:text-slate-200">
-                        {speed.toFixed(1)} km/h
+                        {isOnline ? `${speed.toFixed(1)} km/h` : '--'}
                       </span>
                     </div>
                     <div className="rounded-lg bg-slate-50 p-2 dark:bg-slate-800">
                       <span className="text-[10px] text-slate-400 block">Satellites</span>
-                      <span className="font-bold font-mono text-xs text-blue-500">
-                        {d.gps?.satellites ?? 0}
+                      <span className={`font-bold font-mono text-xs ${isOnline ? 'text-blue-500' : 'text-slate-400'}`}>
+                        {isOnline ? (d.gps?.satellites ?? 0) : '--'}
                       </span>
                     </div>
                     <div className="rounded-lg bg-slate-50 p-2 dark:bg-slate-800">
                       <span className="text-[10px] text-slate-400 block">Heading</span>
                       <span className="font-bold font-mono text-xs text-slate-800 dark:text-slate-200">
-                        {Math.round(heading)}° {getHeadingDirection(heading)}
+                        {isOnline ? `${Math.round(heading)}° ${getHeadingDirection(heading)}` : '--'}
                       </span>
                     </div>
                   </div>
 
                   <div className="mt-3 text-xs text-slate-500 dark:text-slate-400 space-y-1">
                     <p className="truncate">
-                      <span className="font-medium text-slate-400">Coords:</span> {d.gps?.latitude?.toFixed(5)}, {d.gps?.longitude?.toFixed(5)}
+                      <span className="font-medium text-slate-400">
+                        {isOnline ? 'Coords:' : 'Last Coords:'}
+                      </span>{' '}
+                      {d.gps?.latitude ? `${d.gps.latitude.toFixed(5)}, ${d.gps.longitude.toFixed(5)}` : '--'}
                     </p>
                     <p className="truncate">
-                      <span className="font-medium text-slate-400">Carrier:</span> {d.cellular.operator || 'Cellular'} ({d.cellular.networkType || 'LTE'})
+                      <span className="font-medium text-slate-400">Carrier:</span>{' '}
+                      {isOnline ? `${d.cellular.operator || 'Cellular'} (${d.cellular.networkType || 'LTE'})` : 'Disconnected (Offline)'}
                     </p>
                   </div>
 
@@ -294,6 +298,7 @@ export default function GpsTrackersPage() {
                     level={d.power.batteryPercentage}
                     isCharging={d.power.isCharging}
                     voltage={d.power.batteryVoltage}
+                    offline={!isOnline}
                     size="sm"
                     showLabel
                   />
@@ -301,6 +306,7 @@ export default function GpsTrackersPage() {
                     rssi={d.cellular.rssi}
                     signalQuality={d.cellular.signalQuality}
                     signalText={d.cellular.signal}
+                    offline={!isOnline}
                     size="sm"
                     showText
                   />
@@ -326,7 +332,9 @@ export default function GpsTrackersPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {filtered.map((d) => (
+                {filtered.map((d) => {
+                  const rowOnline = isDeviceMqttOnline(d.lastSeen)
+                  return (
                   <tr
                     key={d.deviceId}
                     onClick={() => handleDeviceClick(d)}
@@ -337,7 +345,7 @@ export default function GpsTrackersPage() {
                       <p className="font-mono text-[11px] text-slate-400">IMEI: {d.deviceId}</p>
                     </td>
                     <td className="px-4 py-3">
-                      {isDeviceMqttOnline(d.lastSeen) ? (
+                      {rowOnline ? (
                         <StatusBadge
                           label="Online"
                           variant="success"
@@ -348,15 +356,16 @@ export default function GpsTrackersPage() {
                       )}
                     </td>
                     <td className="px-4 py-3 font-mono font-bold text-slate-800 dark:text-slate-200">
-                      {(d.gps?.speedKmph || 0).toFixed(1)} km/h
+                      {rowOnline ? `${(d.gps?.speedKmph || 0).toFixed(1)} km/h` : '--'}
                     </td>
                     <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
-                      {d.gps?.satellites ?? 0} Sats ({d.gps?.fixType ?? '3D'})
+                      {rowOnline ? `${d.gps?.satellites ?? 0} Sats (${d.gps?.fixType ?? '3D'})` : '--'}
                     </td>
                     <td className="px-4 py-3">
                       <BatteryIndicator
                         level={d.power.batteryPercentage}
                         isCharging={d.power.isCharging}
+                        offline={!rowOnline}
                         size="sm"
                         showLabel
                       />
@@ -365,6 +374,7 @@ export default function GpsTrackersPage() {
                       <SignalIndicator
                         rssi={d.cellular.rssi}
                         signalQuality={d.cellular.signalQuality}
+                        offline={!rowOnline}
                         size="sm"
                         showText
                       />
@@ -388,7 +398,8 @@ export default function GpsTrackersPage() {
                       </button>
                     </td>
                   </tr>
-                ))}
+                  )
+                })}
               </tbody>
             </table>
           </div>

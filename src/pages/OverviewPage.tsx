@@ -277,14 +277,14 @@ export default function OverviewPage() {
                     <div className="rounded-lg bg-slate-50 p-2 dark:bg-slate-700/40">
                       <span className="text-[10px] text-slate-400 block">Speed</span>
                       <span className="font-bold font-mono text-slate-800 dark:text-slate-200">
-                        {speed.toFixed(1)} km/h
+                        {isOnline ? `${speed.toFixed(1)} km/h` : '--'}
                       </span>
                     </div>
                     <div className="rounded-lg bg-slate-50 p-2 dark:bg-slate-700/40">
                       <span className="text-[10px] text-slate-400 block">Heading</span>
                       <span className="font-bold font-mono text-slate-800 dark:text-slate-200 flex items-center gap-1">
-                        <Compass className="h-3 w-3 text-blue-400" />
-                        {Math.round(heading)}° {getHeadingDirection(heading)}
+                        <Compass className={`h-3 w-3 ${isOnline ? 'text-blue-400' : 'text-slate-400'}`} />
+                        {isOnline ? `${Math.round(heading)}° ${getHeadingDirection(heading)}` : '--'}
                       </span>
                     </div>
                   </div>
@@ -302,6 +302,7 @@ export default function OverviewPage() {
                     level={device.power.batteryPercentage}
                     isCharging={device.power.isCharging}
                     voltage={device.power.batteryVoltage}
+                    offline={!isOnline}
                     size="sm"
                     showLabel
                   />
@@ -309,6 +310,7 @@ export default function OverviewPage() {
                     rssi={device.cellular.rssi}
                     signalQuality={device.cellular.signalQuality}
                     signalText={device.cellular.signal}
+                    offline={!isOnline}
                     size="sm"
                     showText
                   />
