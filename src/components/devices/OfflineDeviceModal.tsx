@@ -106,7 +106,7 @@ export default function OfflineDeviceModal({
         {/* Info Box */}
         <div className="mt-4 rounded-xl bg-amber-500/10 p-3 text-[11px] text-amber-700 dark:text-amber-300/90 leading-relaxed border border-amber-500/20">
           <p>
-            The device has not transmitted telemetry in over 15 minutes. Live tracking commands and instant ping may not respond until cellular connectivity is restored.
+            The device has not transmitted live MQTT telemetry in over 60 seconds. Live tracking commands and instant ping may not respond until connectivity is restored.
           </p>
         </div>
 

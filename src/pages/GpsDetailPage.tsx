@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useGpsDevice } from '@/hooks/useGpsDevices'
 import { gpsService } from '@/services/gpsService'
@@ -57,6 +57,12 @@ export default function GpsDetailPage() {
   const navigate = useNavigate()
   const { device, loading, error, refetch } = useGpsDevice(id || '')
   const [actionStatus, setActionStatus] = useState<string | null>(null)
+  const [, setTick] = useState(0)
+
+  useEffect(() => {
+    const timer = setInterval(() => setTick((t) => t + 1), 3000)
+    return () => clearInterval(timer)
+  }, [])
 
   const handleQueryStatus = async () => {
     if (!id) return
@@ -98,7 +104,7 @@ export default function GpsDetailPage() {
           <div className="flex-1">
             <p className="font-bold text-amber-900 dark:text-amber-100 text-sm">Device is Offline (No Live Connection)</p>
             <p className="mt-1 text-slate-600 dark:text-slate-300 leading-relaxed">
-              This GPS tracker is not transmitting live MQTT data (no packet received in over 15 minutes). The data shown below reflects the last recorded telemetry from <span className="font-mono font-semibold">{formatTimeSafe(device.lastSeen)}</span> ({formatRelativeTime(device.lastSeen)}). Real-time commands may be queued until the device reconnects.
+              This GPS tracker is not transmitting live MQTT data (no packet received in over 60 seconds). The data shown below reflects the last recorded telemetry from <span className="font-mono font-semibold">{formatTimeSafe(device.lastSeen)}</span> ({formatRelativeTime(device.lastSeen)}). Real-time commands may be queued until the device reconnects.
             </p>
           </div>
         </div>
@@ -118,17 +124,29 @@ export default function GpsDetailPage() {
               <h1 className="text-xl font-black text-slate-900 dark:text-slate-100 tracking-tight">
                 {device.deviceName}
               </h1>
-              <StatusBadge
-                label={isMoving ? 'Moving' : 'Parked'}
-                variant={isMoving ? 'success' : 'info'}
-                pulse={isMoving}
-              />
+              {isMqttConnected ? (
+                <StatusBadge
+                  label={isMoving ? 'Moving' : 'Parked'}
+                  variant={isMoving ? 'success' : 'info'}
+                  pulse={isMoving}
+                />
+              ) : (
+                <StatusBadge label="Offline" variant="danger" />
+              )}
             </div>
             <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-400 mt-1">
               <span className="font-mono">IMEI: {device.deviceId} &middot; Model: {device.device.modelId}</span>
-              <span className="inline-flex items-center gap-1 text-emerald-500 font-medium bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
-                <Clock className="h-3 w-3 animate-pulse" />
-                <span>Last Telemetry: {formatRelativeTime(device.lastSeen)} ({formatTimeSafe(device.lastSeen, 'HH:mm:ss')})</span>
+              <span
+                className={`inline-flex items-center gap-1 font-medium px-2 py-0.5 rounded-full border ${
+                  isMqttConnected
+                    ? 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20'
+                    : 'text-rose-500 bg-rose-500/10 border-rose-500/20'
+                }`}
+              >
+                <Clock className={`h-3 w-3 ${isMqttConnected ? 'animate-pulse' : ''}`} />
+                <span>
+                  {isMqttConnected ? 'Live Telemetry' : 'Offline · Last Telemetry'}: {formatRelativeTime(device.lastSeen)} ({formatTimeSafe(device.lastSeen, 'HH:mm:ss')})
+                </span>
               </span>
             </div>
           </div>

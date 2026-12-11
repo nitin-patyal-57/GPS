@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useGpsDevices, useGpsAlerts } from '@/hooks/useGpsDevices'
 import Card from '@/components/ui/Card'
@@ -28,6 +28,13 @@ export default function OverviewPage() {
   const { alerts } = useGpsAlerts()
   const navigate = useNavigate()
   const [offlineModalDevice, setOfflineModalDevice] = useState<GpsDevice | null>(null)
+  const [, setTick] = useState(0)
+
+  // Re-evaluate live online/offline status every 3s even if no new packet arrives
+  useEffect(() => {
+    const timer = setInterval(() => setTick((t) => t + 1), 3000)
+    return () => clearInterval(timer)
+  }, [])
 
   const handleDeviceClick = (device: GpsDevice) => {
     const isOnline = isDeviceMqttOnline(device.lastSeen)
@@ -170,6 +177,7 @@ export default function OverviewPage() {
             {devices.map((device) => {
               const speed = device.gps?.speedKmph || 0
               const isMoving = speed > 1.5
+              const isOnline = isDeviceMqttOnline(device.lastSeen)
               return (
                 <div
                   key={device.deviceId}
@@ -177,7 +185,7 @@ export default function OverviewPage() {
                   className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer border border-slate-200/60 dark:border-slate-700/60"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="rounded-lg bg-blue-500/10 p-2 text-blue-500">
+                    <div className={`rounded-lg p-2 ${isOnline ? 'bg-blue-500/10 text-blue-500' : 'bg-rose-500/10 text-rose-500'}`}>
                       <Satellite className="h-5 w-5" />
                     </div>
                     <div>
@@ -190,11 +198,17 @@ export default function OverviewPage() {
                     </div>
                   </div>
                   <div className="text-right">
-                    <span className="inline-flex items-center gap-1 rounded-md bg-blue-500/15 px-2 py-0.5 text-[11px] font-bold text-blue-500 dark:text-blue-400">
-                      {device.gps?.satellites ?? 0} Sats ({device.gps?.fixType ?? '3D'})
-                    </span>
+                    {isOnline ? (
+                      <span className="inline-flex items-center gap-1 rounded-md bg-blue-500/15 px-2 py-0.5 text-[11px] font-bold text-blue-500 dark:text-blue-400">
+                        {device.gps?.satellites ?? 0} Sats ({device.gps?.fixType ?? '3D'})
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded-md bg-rose-500/15 px-2 py-0.5 text-[11px] font-bold text-rose-600 dark:text-rose-400">
+                        Offline
+                      </span>
+                    )}
                     <p className="text-[10px] text-slate-400 mt-0.5">
-                      {isMoving ? `Speed: ${speed.toFixed(1)} km/h` : 'Parked'} &middot; {formatRelativeTime(device.lastSeen)}
+                      {!isOnline ? 'Disconnected' : isMoving ? `Speed: ${speed.toFixed(1)} km/h` : 'Parked'} &middot; {formatRelativeTime(device.lastSeen)}
                     </p>
                   </div>
                 </div>
@@ -224,12 +238,17 @@ export default function OverviewPage() {
             const speed = device.gps?.speedKmph || 0
             const heading = device.gps?.headingDeg || 0
             const isMoving = speed > 1.5
+            const isOnline = isDeviceMqttOnline(device.lastSeen)
 
             return (
               <div
                 key={device.deviceId}
                 onClick={() => handleDeviceClick(device)}
-                className="rounded-xl border border-slate-200 bg-white p-4 transition-all hover:shadow-md cursor-pointer dark:border-slate-700/80 dark:bg-slate-800/80 flex flex-col justify-between"
+                className={`rounded-xl border p-4 transition-all hover:shadow-md cursor-pointer flex flex-col justify-between ${
+                  isOnline
+                    ? 'border-slate-200 bg-white dark:border-slate-700/80 dark:bg-slate-800/80'
+                    : 'border-rose-200/80 bg-white/80 dark:border-rose-900/40 dark:bg-slate-900/70'
+                }`}
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
@@ -241,11 +260,15 @@ export default function OverviewPage() {
                         IMEI: {device.deviceId}
                       </p>
                     </div>
-                    <StatusBadge
-                      label={isMoving ? 'Moving' : 'Parked'}
-                      variant={isMoving ? 'success' : 'info'}
-                      pulse={isMoving}
-                    />
+                    {isOnline ? (
+                      <StatusBadge
+                        label={isMoving ? 'Moving' : 'Parked'}
+                        variant={isMoving ? 'success' : 'info'}
+                        pulse={isMoving}
+                      />
+                    ) : (
+                      <StatusBadge label="Offline" variant="danger" />
+                    )}
                   </div>
 
                   <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
@@ -265,7 +288,7 @@ export default function OverviewPage() {
                   </div>
                   <div className="mt-3 flex items-center justify-between text-[11px] rounded-lg bg-slate-50/80 dark:bg-slate-700/30 px-2 py-1 text-slate-400">
                     <span className="flex items-center gap-1">
-                      <Clock className="h-3 w-3 text-emerald-500" />
+                      <Clock className={`h-3 w-3 ${isOnline ? 'text-emerald-500' : 'text-rose-500'}`} />
                       <span>{formatRelativeTime(device.lastSeen)}</span>
                     </span>
                     <span className="font-mono text-[10px]">{formatTimeSafe(device.lastSeen, 'HH:mm:ss')}</span>

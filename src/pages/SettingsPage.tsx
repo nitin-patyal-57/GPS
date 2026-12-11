@@ -124,6 +124,7 @@ export default function SettingsPage() {
             <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60">
               <span className="text-[10px] text-slate-400 block uppercase font-sans font-bold">Subscribed Ingestion Topics</span>
               <span className="text-emerald-500 font-bold block">soundbox_dev/+/metrics</span>
+              <span className="text-emerald-500 font-bold block mt-0.5">soundbox_dev/861185084122941/metrics</span>
               <span className="text-emerald-500 font-bold block mt-0.5">wegw/861185084122941/gps/nmea</span>
               <span className="text-slate-500 dark:text-slate-400 text-[11px] block mt-0.5">wegw/+/gps/nmea</span>
             </div>

@@ -22,11 +22,13 @@ const TOPIC_WEGW_OTA_ACK = 'wegw/+/ota/ack';
 const TOPIC_ROOT_ACK = '/ack';
 const TOPIC_PLUS_ACK = '+/ack';
 const TOPIC_SOUNDBOX_CMD_PREFIX = 'soundbox_dev/';
+const TOPIC_TARGET_METRICS = 'soundbox_dev/861185084122941/metrics';
 const TOPIC_LEGACY_GPS_UPLINK = 'wegw/+/gps/nmea';
 const TOPIC_TARGET_GPS_NMEA = 'wegw/861185084122941/gps/nmea';
 let mqttClient = null;
 let broadcastFn = null;
 const recentNmeaDedupe = new Map();
+const recentMetricsDedupe = new Map();
 function parseNmeaCoord(val, dir) {
     if (!val || !dir)
         return 0;
@@ -418,9 +420,19 @@ function handleMqttMessage(topic, messageBuffer) {
             if (imei.startsWith('86750908') || imei === '867509082945058' || imei === '861185084200101') {
                 return;
             }
+            // Deduplicate overlapping wildcard + explicit topic deliveries within 1s
+            const nowMs = Date.now();
+            const lastMetricsEntry = recentMetricsDedupe.get(imei);
+            if (lastMetricsEntry && lastMetricsEntry.payload === rawPayload && nowMs - lastMetricsEntry.ts < 1000) {
+                return;
+            }
+            recentMetricsDedupe.set(imei, { payload: rawPayload, ts: nowMs });
             try {
                 const json = JSON.parse(rawPayload);
                 const deviceData = parseGpsMetrics(json, imei, now);
+                if (deviceData.gps) {
+                    deviceData.gps.sourceTopic = topic;
+                }
                 console.log(`[MQTT Telemetry] ${imei}: Lat=${deviceData.gps.latitude}, Lon=${deviceData.gps.longitude}, Speed=${deviceData.gps.speedKmph} km/h, Satellites=${deviceData.gps.satellites}`);
                 // Upsert device into SQLite
                 db.prepare(`
@@ -679,17 +691,16 @@ function seedBaselineDevice() {
             rtc: '2026-11-23T05:02:44.945Z',
         };
         const baseline = parseGpsMetrics(samplePayload, imei, now);
-        db.prepare(`
-      INSERT INTO devices (deviceId, deviceName, status, lastSeen, data, updatedAt)
-      VALUES (?, ?, ?, ?, ?, ?)
-      ON CONFLICT(deviceId) DO UPDATE SET
-        data = excluded.data,
-        status = excluded.status,
-        updatedAt = excluded.updatedAt
-    `).run(imei, baseline.deviceName, 'online', now, JSON.stringify(baseline), now);
-        // Seed active transmitting tracker 861185084122693 as well
+        baseline.status = 'offline';
+        if (!db.prepare('SELECT * FROM devices WHERE deviceId = ?').get(imei)) {
+            db.prepare(`
+        INSERT INTO devices (deviceId, deviceName, status, lastSeen, data, updatedAt)
+        VALUES (?, ?, ?, ?, ?, ?)
+      `).run(imei, baseline.deviceName, 'offline', now, JSON.stringify(baseline), now);
+        }
+        // Seed historical tracker 861185084122693 only if not already present (never fake live online timestamp)
         const activeImei = '861185084122693';
-        const activeNow = new Date().toISOString();
+        const activeSnapshotTime = '2026-12-11T06:04:20.958Z';
         const activePayload = {
             device: {
                 imei: activeImei,
@@ -738,7 +749,7 @@ function seedBaselineDevice() {
                 hdop: 0.7,
                 accuracy_m: 3.0,
                 fix_type: '3D',
-                last_fix: activeNow,
+                last_fix: activeSnapshotTime,
                 location: '30.65708, 76.72965',
             },
             accelerometer: {
@@ -753,20 +764,20 @@ function seedBaselineDevice() {
                 impact_count: 0,
                 driving_score: '',
             },
-            rtc: activeNow,
+            rtc: activeSnapshotTime,
         };
-        const activeTracker = parseGpsMetrics(activePayload, activeImei, activeNow);
-        db.prepare(`
-      INSERT INTO devices (deviceId, deviceName, status, lastSeen, data, updatedAt)
-      VALUES (?, ?, ?, ?, ?, ?)
-      ON CONFLICT(deviceId) DO UPDATE SET
-        data = excluded.data,
-        status = excluded.status,
-        updatedAt = excluded.updatedAt
-    `).run(activeImei, activeTracker.deviceName, 'online', activeNow, JSON.stringify(activeTracker), activeNow);
+        const activeTracker = parseGpsMetrics(activePayload, activeImei, activeSnapshotTime);
+        activeTracker.status = 'offline';
+        if (!db.prepare('SELECT * FROM devices WHERE deviceId = ?').get(activeImei)) {
+            db.prepare(`
+        INSERT INTO devices (deviceId, deviceName, status, lastSeen, data, updatedAt)
+        VALUES (?, ?, ?, ?, ?, ?)
+      `).run(activeImei, activeTracker.deviceName, 'offline', activeSnapshotTime, JSON.stringify(activeTracker), activeSnapshotTime);
+        }
         console.log(`[MQTT] Seeded baseline GPS device ${imei} into database`);
         // Register NMEA tracker 861185084122941 if not already persisted from live MQTT
         const nmeaImei = '861185084122941';
+        const seedUpdatedAt = new Date().toISOString();
         const existingNmea = db.prepare('SELECT * FROM devices WHERE deviceId = ?').get(nmeaImei);
         if (!existingNmea) {
             const nmeaTracker = {
@@ -842,12 +853,12 @@ function seedBaselineDevice() {
                     impactCount: 0,
                     drivingScore: 100,
                 },
-                rtc: activeNow,
+                rtc: seedUpdatedAt,
             };
             db.prepare(`
         INSERT INTO devices (deviceId, deviceName, status, lastSeen, data, updatedAt)
         VALUES (?, ?, ?, ?, ?, ?)
-      `).run(nmeaImei, nmeaTracker.deviceName, 'offline', '', JSON.stringify(nmeaTracker), activeNow);
+      `).run(nmeaImei, nmeaTracker.deviceName, 'offline', '', JSON.stringify(nmeaTracker), seedUpdatedAt);
             console.log(`[MQTT] Registered NMEA tracker ${nmeaImei} on topic ${TOPIC_TARGET_GPS_NMEA}`);
         }
     }
@@ -878,6 +889,7 @@ function initMqttService(broadcast) {
             console.log(`[MQTT] Connected successfully to AWS IoT Core broker!`);
             const topicsToSubscribe = [
                 TOPIC_SOUNDBOX_METRICS,
+                TOPIC_TARGET_METRICS,
                 TOPIC_SOUNDBOX_ACK,
                 TOPIC_SOUNDBOX_OTA_ACK,
                 'soundbox_dev/+/command/ack',

@@ -31,22 +31,20 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react'
-import { formatRelativeTime, formatTimeSafe, parseDateSafe } from '@/utils/helpers'
+import { formatRelativeTime, formatTimeSafe, isDeviceMqttOnline } from '@/utils/helpers'
 
 type DeviceFilter = 'all' | 'online' | 'offline'
 type ActiveTab = 'deploy' | 'history'
 
-// Determines if a device is online/connected with MQTT (within last 15 minutes)
-function isDeviceMqttOnline(lastSeen: string | number | undefined | null): boolean {
-  const d = parseDateSafe(lastSeen)
-  if (!d) return false
-  const diffMinutes = (Date.now() - d.getTime()) / (1000 * 60)
-  return diffMinutes <= 15
-}
-
 export default function OtaUpdatesPage() {
   const { devices, loading, refetch } = useGpsDevices()
   const [activeTab, setActiveTab] = useState<ActiveTab>('deploy')
+  const [, setTick] = useState(0)
+
+  useEffect(() => {
+    const timer = setInterval(() => setTick((t) => t + 1), 3000)
+    return () => clearInterval(timer)
+  }, [])
 
   // Search & Filter state
   const [search, setSearch] = useState('')

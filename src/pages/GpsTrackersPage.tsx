@@ -23,7 +23,7 @@ import {
 import { getHeadingDirection, formatTimeSafe, formatRelativeTime, isDeviceMqttOnline } from '@/utils/helpers'
 import OfflineDeviceModal from '@/components/devices/OfflineDeviceModal'
 
-type FilterType = 'all' | 'moving' | 'stationary' | 'online' | 'lowBattery'
+type FilterType = 'all' | 'moving' | 'stationary' | 'online' | 'offline' | 'lowBattery'
 
 export default function GpsTrackersPage() {
   const { devices, loading, error, refetch, addDevice, deleteDevice } = useGpsDevices()
@@ -46,9 +46,9 @@ export default function GpsTrackersPage() {
     }
   }
 
-  // Auto-tick every 5 seconds to keep relative time fresh ("Just now", "5s ago", etc.)
+  // Auto-tick every 3 seconds to keep relative time and live online/offline status fresh
   useEffect(() => {
-    const timer = setInterval(() => setTick((t) => t + 1), 5000)
+    const timer = setInterval(() => setTick((t) => t + 1), 3000)
     return () => clearInterval(timer)
   }, [])
 
@@ -69,6 +69,7 @@ export default function GpsTrackersPage() {
         case 'moving': return isMoving
         case 'stationary': return !isMoving
         case 'online': return isDeviceMqttOnline(d.lastSeen)
+        case 'offline': return !isDeviceMqttOnline(d.lastSeen)
         case 'lowBattery': return d.power?.isLowBattery || d.power?.batteryPercentage < 20
         default: return true
       }
@@ -95,9 +96,10 @@ export default function GpsTrackersPage() {
 
   const filterButtons: { key: FilterType; label: string }[] = [
     { key: 'all', label: 'All Trackers' },
+    { key: 'online', label: 'Online' },
+    { key: 'offline', label: 'Offline' },
     { key: 'moving', label: 'Moving' },
     { key: 'stationary', label: 'Parked' },
-    { key: 'online', label: 'Online' },
     { key: 'lowBattery', label: 'Low Battery' },
   ]
 
@@ -200,6 +202,7 @@ export default function GpsTrackersPage() {
             const speed = d.gps?.speedKmph || 0
             const heading = d.gps?.headingDeg || 0
             const isMoving = speed > 1.5
+            const isOnline = isDeviceMqttOnline(d.lastSeen)
 
             return (
               <Card
@@ -221,11 +224,15 @@ export default function GpsTrackersPage() {
                     </div>
 
                     <div className="flex items-center gap-1.5">
-                      <StatusBadge
-                        label={isMoving ? 'Moving' : 'Parked'}
-                        variant={isMoving ? 'success' : 'info'}
-                        pulse={isMoving}
-                      />
+                      {isOnline ? (
+                        <StatusBadge
+                          label={isMoving ? 'Moving' : 'Parked'}
+                          variant={isMoving ? 'success' : 'info'}
+                          pulse={isMoving}
+                        />
+                      ) : (
+                        <StatusBadge label="Offline" variant="danger" />
+                      )}
                       <button
                         onClick={(e) => handleDelete(e, d)}
                         disabled={deletingId === d.deviceId}
@@ -270,7 +277,7 @@ export default function GpsTrackersPage() {
                   {/* Live Timestamp & Last Packet */}
                   <div className="mt-3 flex items-center justify-between text-[11px] rounded-lg bg-slate-50/80 dark:bg-slate-800/60 px-2.5 py-1.5 border border-slate-200/60 dark:border-slate-700/60">
                     <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
-                      <Clock className="h-3 w-3 text-emerald-500" />
+                      <Clock className={`h-3 w-3 ${isOnline ? 'text-emerald-500' : 'text-rose-500'}`} />
                       <span>Last Seen:</span>
                       <span className="font-semibold text-slate-800 dark:text-slate-200">
                         {formatRelativeTime(d.lastSeen)}
@@ -330,10 +337,14 @@ export default function GpsTrackersPage() {
                       <p className="font-mono text-[11px] text-slate-400">IMEI: {d.deviceId}</p>
                     </td>
                     <td className="px-4 py-3">
-                      <StatusBadge
-                        label={(d.gps?.speedKmph || 0) > 1.5 ? 'Moving' : 'Parked'}
-                        variant={(d.gps?.speedKmph || 0) > 1.5 ? 'success' : 'info'}
-                      />
+                      {isDeviceMqttOnline(d.lastSeen) ? (
+                        <StatusBadge
+                          label={(d.gps?.speedKmph || 0) > 1.5 ? 'Moving' : 'Parked'}
+                          variant={(d.gps?.speedKmph || 0) > 1.5 ? 'success' : 'info'}
+                        />
+                      ) : (
+                        <StatusBadge label="Offline" variant="danger" />
+                      )}
                     </td>
                     <td className="px-4 py-3 font-mono font-bold text-slate-800 dark:text-slate-200">
                       {(d.gps?.speedKmph || 0).toFixed(1)} km/h

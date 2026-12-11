@@ -85,12 +85,14 @@ export function calculateDistanceKm(lat1: number, lon1: number, lat2: number, lo
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
 }
 
+export const MQTT_OFFLINE_THRESHOLD_MS = 60 * 1000 // 60 seconds
+
 /**
- * Checks if a device is online on MQTT (received telemetry packet within the last 15 minutes)
+ * Checks if a device is online on MQTT (received telemetry packet within the last 60 seconds)
  */
 export function isDeviceMqttOnline(lastSeen: string | number | undefined | null): boolean {
   const d = parseDateSafe(lastSeen)
   if (!d) return false
-  const diffMinutes = (Date.now() - d.getTime()) / (1000 * 60)
-  return diffMinutes <= 15
+  const diffMs = Date.now() - d.getTime()
+  return diffMs <= MQTT_OFFLINE_THRESHOLD_MS
 }

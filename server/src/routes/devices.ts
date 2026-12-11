@@ -4,10 +4,22 @@ import { publishLedCommand, publishStatusCommand } from '../services/mqttService
 
 const router = Router()
 
+const OFFLINE_THRESHOLD_MS = 60 * 1000
+
 const isDemoOrSoundbox = (id: string) => {
   if (!id) return true
   const clean = id.trim()
   return clean.startsWith('86750908') || clean === '861185084200101' || clean === '867509082945058'
+}
+
+const withLiveOnlineStatus = (device: any) => {
+  if (!device) return device
+  const parsedTime = device.lastSeen ? new Date(device.lastSeen).getTime() : NaN
+  const isOnline = !isNaN(parsedTime) && Date.now() - parsedTime <= OFFLINE_THRESHOLD_MS
+  return {
+    ...device,
+    status: isOnline ? (device.power?.isLowBattery ? 'warning' : 'online') : 'offline',
+  }
 }
 
 // GET /api/devices - Get all devices (filters out stale soundbox/demo devices)
@@ -19,7 +31,7 @@ router.get('/devices', (req, res) => {
     const devices = rows
       .map((r) => {
         try {
-          return JSON.parse(r.data)
+          return withLiveOnlineStatus(JSON.parse(r.data))
         } catch {
           return null
         }
@@ -147,7 +159,7 @@ router.get('/devices/:id', (req, res) => {
     if (!row) {
       return res.status(404).json({ error: 'Device not found' })
     }
-    res.json(JSON.parse(row.data))
+    res.json(withLiveOnlineStatus(JSON.parse(row.data)))
   } catch (err: any) {
     res.status(500).json({ error: err.message })
   }

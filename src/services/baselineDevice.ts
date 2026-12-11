@@ -85,9 +85,9 @@ export const BASELINE_GPS_DEVICE: GpsDevice = {
 export const ACTIVE_GPS_DEVICE: GpsDevice = {
   deviceId: '861185084122693',
   deviceName: 'GW1NS-4 (861185084122693)',
-  status: 'online',
+  status: 'offline',
   motionState: 'stationary',
-  lastSeen: new Date().toISOString(),
+  lastSeen: '2026-12-11T06:04:20.958Z',
   device: {
     imei: '861185084122693',
     modelId: 'GW1NS-4',
