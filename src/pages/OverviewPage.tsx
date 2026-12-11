@@ -19,6 +19,8 @@ import {
   Zap,
   Clock,
   Compass,
+  Wifi,
+  WifiOff,
 } from 'lucide-react'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts'
 import { formatTimeSafe, formatRelativeTime, getHeadingDirection, isDeviceMqttOnline } from '@/utils/helpers'
@@ -28,7 +30,7 @@ export default function OverviewPage() {
   const { alerts } = useGpsAlerts()
   const navigate = useNavigate()
   const [offlineModalDevice, setOfflineModalDevice] = useState<GpsDevice | null>(null)
-  const [, setTick] = useState(0)
+  const [tick, setTick] = useState(0)
 
   // Re-evaluate live online/offline status every 3s even if no new packet arrives
   useEffect(() => {
@@ -48,11 +50,11 @@ export default function OverviewPage() {
   const stats = useMemo(() => {
     const total = devices.length
     const online = devices.filter((d) => isDeviceMqttOnline(d.lastSeen)).length
-    const moving = devices.filter((d) => (d.gps?.speedKmph || 0) > 1.5 || d.motionState === 'moving').length
-    const stationary = total - moving
+    const offline = total - online
+    const moving = devices.filter((d) => isDeviceMqttOnline(d.lastSeen) && ((d.gps?.speedKmph || 0) > 1.5 || d.motionState === 'moving')).length
     const lowBat = devices.filter((d) => d.power?.isLowBattery || d.power?.batteryPercentage < 20).length
-    return { total, online, moving, stationary, lowBat }
-  }, [devices])
+    return { total, online, offline, moving, lowBat }
+  }, [devices, tick])
 
   const batteryData = useMemo(() => {
     return devices.map((d) => ({
@@ -73,18 +75,18 @@ export default function OverviewPage() {
       iconColor: 'text-blue-500',
     },
     {
-      label: 'Moving Vehicles',
-      value: stats.moving,
-      icon: <Gauge className="h-5 w-5" />,
+      label: 'Online Trackers',
+      value: stats.online,
+      icon: <Wifi className="h-5 w-5" />,
       gradient: 'from-emerald-500/10 to-teal-500/10',
       iconColor: 'text-emerald-500',
     },
     {
-      label: 'Parked / Stationary',
-      value: stats.stationary,
-      icon: <Clock className="h-5 w-5" />,
-      gradient: 'from-purple-500/10 to-indigo-500/10',
-      iconColor: 'text-purple-500',
+      label: 'Offline Trackers',
+      value: stats.offline,
+      icon: <WifiOff className="h-5 w-5" />,
+      gradient: 'from-rose-500/10 to-red-500/10',
+      iconColor: 'text-rose-500',
     },
     {
       label: 'Active Alerts',
@@ -208,7 +210,7 @@ export default function OverviewPage() {
                       </span>
                     )}
                     <p className="text-[10px] text-slate-400 mt-0.5">
-                      {!isOnline ? 'Disconnected' : isMoving ? `Speed: ${speed.toFixed(1)} km/h` : 'Parked'} &middot; {formatRelativeTime(device.lastSeen)}
+                      {!isOnline ? 'Offline' : isMoving ? `Online · ${speed.toFixed(1)} km/h` : 'Online'} &middot; {formatRelativeTime(device.lastSeen)}
                     </p>
                   </div>
                 </div>
@@ -262,9 +264,9 @@ export default function OverviewPage() {
                     </div>
                     {isOnline ? (
                       <StatusBadge
-                        label={isMoving ? 'Moving' : 'Parked'}
-                        variant={isMoving ? 'success' : 'info'}
-                        pulse={isMoving}
+                        label="Online"
+                        variant="success"
+                        pulse
                       />
                     ) : (
                       <StatusBadge label="Offline" variant="danger" />

@@ -12,7 +12,7 @@ import { MapLayerSwitcher } from '@/components/map/MapLayerSwitcher'
 import Card from '@/components/ui/Card'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import { Gauge, Compass, Satellite, Navigation, Crosshair, ArrowRight } from 'lucide-react'
-import { getHeadingDirection } from '@/utils/helpers'
+import { getHeadingDirection, isDeviceMqttOnline } from '@/utils/helpers'
 
 export default function LiveMapPage() {
   const { devices, loading } = useGpsDevices()
@@ -20,6 +20,12 @@ export default function LiveMapPage() {
   const [currentLayer, setCurrentLayer] = useState<MapLayerType>('google-streets')
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null)
   const [filterMode, setFilterMode] = useState<'all' | 'moving' | 'stationary'>('all')
+  const [, setTick] = useState(0)
+
+  useEffect(() => {
+    const timer = setInterval(() => setTick((t) => t + 1), 3000)
+    return () => clearInterval(timer)
+  }, [])
 
   const activeLayerConfig = MAP_LAYERS[currentLayer] || MAP_LAYERS['google-streets']
 
@@ -124,9 +130,15 @@ export default function LiveMapPage() {
               <div>
                 <div className="flex items-center gap-2">
                   <h3 className="font-bold text-sm">{selectedDevice.deviceName}</h3>
-                  <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-400">
-                    {(selectedDevice.gps?.speedKmph || 0) > 1.5 ? 'Moving' : 'Parked'}
-                  </span>
+                  {isDeviceMqttOnline(selectedDevice.lastSeen) ? (
+                    <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-400">
+                      Online
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] font-bold text-rose-400">
+                      Offline
+                    </span>
+                  )}
                 </div>
                 <p className="font-mono text-xs text-slate-400">IMEI: {selectedDevice.deviceId}</p>
                 <div className="mt-2 flex items-center gap-4 text-xs">

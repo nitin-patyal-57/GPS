@@ -11,7 +11,7 @@ import {
   createStationaryVehicleMarker,
 } from './mapLayers'
 import { MapLayerSwitcher } from './MapLayerSwitcher'
-import { getHeadingDirection } from '@/utils/helpers'
+import { getHeadingDirection, isDeviceMqttOnline } from '@/utils/helpers'
 
 interface GpsLiveMapCardProps {
   device: GpsDevice
@@ -63,6 +63,7 @@ export function GpsLiveMapCard({ device, height = 'h-[460px]' }: GpsLiveMapCardP
 
   const speed = device.gps?.speedKmph || 0
   const heading = device.gps?.headingDeg || 0
+  const isOnline = isDeviceMqttOnline(device.lastSeen)
   const isMoving = speed > 1.5 || device.motionState === 'moving'
   const motionDetected = Boolean(device.accelerometer?.motion)
 
@@ -95,14 +96,27 @@ export function GpsLiveMapCard({ device, height = 'h-[460px]' }: GpsLiveMapCardP
       <div className="absolute top-3 left-3 right-3 z-[1000] flex flex-wrap items-center justify-between gap-2 pointer-events-none">
         {/* Left: Dynamic Real-time Status */}
         <div className="pointer-events-auto flex flex-wrap items-center gap-2">
-          {isMoving ? (
+          {!isOnline ? (
+            <div className="flex items-center gap-2.5 rounded-xl bg-slate-900/95 px-3.5 py-2 text-xs font-bold text-white shadow-xl backdrop-blur-md border border-rose-500/40">
+              <span className="h-3 w-3 rounded-full bg-rose-500" />
+              <div className="flex items-center gap-2">
+                <span className="text-rose-400 font-bold uppercase tracking-wider">OFFLINE</span>
+                <span className="text-slate-600">|</span>
+                <span className="text-slate-300 font-mono text-xs">{speed.toFixed(1)} km/h</span>
+                <span className="text-slate-600">|</span>
+                <span className="text-slate-300 text-xs">
+                  {device.gps?.satellites ?? 0} Sats
+                </span>
+              </div>
+            </div>
+          ) : isMoving ? (
             <div className="flex items-center gap-2.5 rounded-xl bg-slate-900/95 px-3.5 py-2 text-xs font-bold text-white shadow-xl backdrop-blur-md border border-emerald-500/40">
               <span className="relative flex h-3 w-3">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-80" />
                 <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500" />
               </span>
               <div className="flex items-center gap-2">
-                <span className="text-emerald-400 font-black tracking-wider uppercase">MOVING</span>
+                <span className="text-emerald-400 font-black tracking-wider uppercase">ONLINE &middot; MOVING</span>
                 <span className="text-slate-600">|</span>
                 <span className="text-white font-mono text-sm font-black">
                   {speed.toFixed(1)} <span className="text-[10px] font-normal text-slate-400">km/h</span>
@@ -115,12 +129,15 @@ export function GpsLiveMapCard({ device, height = 'h-[460px]' }: GpsLiveMapCardP
               </div>
             </div>
           ) : (
-            <div className="flex items-center gap-2.5 rounded-xl bg-slate-900/95 px-3.5 py-2 text-xs font-bold text-white shadow-xl backdrop-blur-md border border-blue-500/40">
-              <span className="h-3 w-3 rounded-full bg-blue-400" />
+            <div className="flex items-center gap-2.5 rounded-xl bg-slate-900/95 px-3.5 py-2 text-xs font-bold text-white shadow-xl backdrop-blur-md border border-emerald-500/40">
+              <span className="relative flex h-3 w-3">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-80" />
+                <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500" />
+              </span>
               <div className="flex items-center gap-2">
-                <span className="text-blue-300 font-bold uppercase tracking-wider">PARKED / AT REST</span>
+                <span className="text-emerald-400 font-bold uppercase tracking-wider">ONLINE</span>
                 <span className="text-slate-600">|</span>
-                <span className="text-slate-300 font-mono text-xs">0.0 km/h</span>
+                <span className="text-slate-300 font-mono text-xs">{speed.toFixed(1)} km/h</span>
                 <span className="text-slate-600">|</span>
                 <span className="text-slate-300 text-xs">
                   {device.gps?.satellites ?? 0} Sats

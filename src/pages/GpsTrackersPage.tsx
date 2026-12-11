@@ -99,7 +99,7 @@ export default function GpsTrackersPage() {
     { key: 'online', label: 'Online' },
     { key: 'offline', label: 'Offline' },
     { key: 'moving', label: 'Moving' },
-    { key: 'stationary', label: 'Parked' },
+    { key: 'stationary', label: 'Stationary' },
     { key: 'lowBattery', label: 'Low Battery' },
   ]
 
@@ -226,9 +226,9 @@ export default function GpsTrackersPage() {
                     <div className="flex items-center gap-1.5">
                       {isOnline ? (
                         <StatusBadge
-                          label={isMoving ? 'Moving' : 'Parked'}
-                          variant={isMoving ? 'success' : 'info'}
-                          pulse={isMoving}
+                          label="Online"
+                          variant="success"
+                          pulse
                         />
                       ) : (
                         <StatusBadge label="Offline" variant="danger" />
@@ -316,7 +316,7 @@ export default function GpsTrackersPage() {
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/50 dark:border-slate-800 dark:bg-slate-800/50">
                   <th className="px-4 py-3 font-bold text-slate-600 dark:text-slate-300">Tracker Device</th>
-                  <th className="px-4 py-3 font-bold text-slate-600 dark:text-slate-300">Movement</th>
+                  <th className="px-4 py-3 font-bold text-slate-600 dark:text-slate-300">Status</th>
                   <th className="px-4 py-3 font-bold text-slate-600 dark:text-slate-300">Speed</th>
                   <th className="px-4 py-3 font-bold text-slate-600 dark:text-slate-300">GPS Fix</th>
                   <th className="px-4 py-3 font-bold text-slate-600 dark:text-slate-300">Battery</th>
@@ -339,8 +339,9 @@ export default function GpsTrackersPage() {
                     <td className="px-4 py-3">
                       {isDeviceMqttOnline(d.lastSeen) ? (
                         <StatusBadge
-                          label={(d.gps?.speedKmph || 0) > 1.5 ? 'Moving' : 'Parked'}
-                          variant={(d.gps?.speedKmph || 0) > 1.5 ? 'success' : 'info'}
+                          label="Online"
+                          variant="success"
+                          pulse
                         />
                       ) : (
                         <StatusBadge label="Offline" variant="danger" />

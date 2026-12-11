@@ -126,9 +126,9 @@ export default function GpsDetailPage() {
               </h1>
               {isMqttConnected ? (
                 <StatusBadge
-                  label={isMoving ? 'Moving' : 'Parked'}
-                  variant={isMoving ? 'success' : 'info'}
-                  pulse={isMoving}
+                  label="Online"
+                  variant="success"
+                  pulse
                 />
               ) : (
                 <StatusBadge label="Offline" variant="danger" />
