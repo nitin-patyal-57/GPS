@@ -91,9 +91,9 @@ export function GpsLiveMapCard({ device, height = 'h-[460px]' }: GpsLiveMapCardP
   }, [isMoving, heading, speed, device.deviceName, device.status])
 
   return (
-    <div className={`relative ${height} w-full overflow-hidden rounded-2xl border border-slate-200/80 shadow-md dark:border-slate-800`}>
+    <div className={`relative isolate z-0 ${height} w-full overflow-hidden rounded-2xl border border-slate-200/80 shadow-md dark:border-slate-800`}>
       {/* Top Floating Controls Bar */}
-      <div className="absolute top-3 left-3 right-3 z-[1000] flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+      <div className="absolute top-3 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
         {/* Left: Dynamic Real-time Status */}
         <div className="pointer-events-auto flex flex-wrap items-center gap-2">
           {!isOnline ? (
@@ -203,7 +203,7 @@ export function GpsLiveMapCard({ device, height = 'h-[460px]' }: GpsLiveMapCardP
       </MapContainer>
 
       {/* Bottom Floating Telemetry Quick Bar */}
-      <div className="absolute bottom-3 left-3 right-3 z-[1000] pointer-events-none">
+      <div className="absolute bottom-3 left-3 right-3 z-10 pointer-events-none">
         <div className="pointer-events-auto mx-auto max-w-2xl rounded-xl bg-slate-900/90 p-2.5 text-xs text-white shadow-xl backdrop-blur-md border border-slate-700/60 flex flex-wrap items-center justify-around gap-2">
           <div className="flex items-center gap-1.5">
             <Gauge className="h-4 w-4 text-emerald-400" />

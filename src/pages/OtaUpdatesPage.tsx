@@ -477,7 +477,7 @@ export default function OtaUpdatesPage() {
       {activeTab === 'deploy' && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* LEFT 7 COLS: Device Selection & Online/Offline Filters */}
-          <div className="lg:col-span-7 space-y-4">
+          <div className="lg:col-span-7 min-w-0 space-y-4">
             <Card padding="md">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
                 <div>
@@ -665,7 +665,7 @@ export default function OtaUpdatesPage() {
           </div>
 
           {/* RIGHT 5 COLS: OTA Configuration & Payload Builder Form */}
-          <div className="lg:col-span-5 space-y-4">
+          <div className="lg:col-span-5 min-w-0 space-y-4">
             <Card padding="md">
               <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider flex items-center gap-2 mb-4">
                 <FileCode className="h-4 w-4 text-purple-500" />

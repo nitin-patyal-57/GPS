@@ -79,8 +79,8 @@ export default function LiveMapPage() {
         </div>
       </div>
 
-      <div className="relative h-[calc(100vh-14rem)] w-full overflow-hidden rounded-2xl border border-slate-200/80 shadow-md dark:border-slate-800">
-        <div className="absolute top-3 right-3 z-[1000] pointer-events-auto">
+      <div className="relative isolate z-0 h-[calc(100vh-14rem)] min-h-[420px] w-full overflow-hidden rounded-2xl border border-slate-200/80 shadow-md dark:border-slate-800">
+        <div className="absolute top-3 right-3 z-10 pointer-events-auto">
           <MapLayerSwitcher currentLayer={currentLayer} onSelectLayer={setCurrentLayer} />
         </div>
 
@@ -125,7 +125,7 @@ export default function LiveMapPage() {
 
         {/* Selected Vehicle Floating Info Card */}
         {selectedDevice && (
-          <div className="absolute bottom-3 left-3 right-3 z-[1000] pointer-events-none">
+          <div className="absolute bottom-3 left-3 right-3 z-10 pointer-events-none">
             <div className="pointer-events-auto mx-auto max-w-xl rounded-2xl bg-slate-900/95 p-4 text-white shadow-2xl backdrop-blur-md border border-slate-700/80 flex flex-col sm:flex-row items-center justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2">

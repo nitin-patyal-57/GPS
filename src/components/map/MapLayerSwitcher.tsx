@@ -35,7 +35,7 @@ export function MapLayerSwitcher({ currentLayer, onSelectLayer }: MapLayerSwitch
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 top-full mt-1.5 w-60 rounded-xl bg-slate-900/95 p-1.5 shadow-2xl backdrop-blur-md border border-slate-700/80 z-[2000] space-y-1">
+        <div className="absolute right-0 top-full mt-1.5 w-60 rounded-xl bg-slate-900/95 p-1.5 shadow-2xl backdrop-blur-md border border-slate-700/80 z-30 space-y-1">
           <div className="px-2 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-800">
             Map Provider
           </div>

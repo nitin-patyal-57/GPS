@@ -443,6 +443,15 @@ function handleMqttMessage(topic: string, messageBuffer: Buffer) {
       try {
         const json = JSON.parse(rawPayload)
         const deviceData = parseGpsMetrics(json, imei, now)
+        const existingRow = db.prepare('SELECT * FROM devices WHERE deviceId = ?').get(imei) as any
+        if (existingRow?.data) {
+          try {
+            const prevData = JSON.parse(existingRow.data)
+            if (prevData?.gps?.rawNmea && deviceData.gps) {
+              deviceData.gps.rawNmea = prevData.gps.rawNmea
+            }
+          } catch {}
+        }
         if (deviceData.gps) {
           deviceData.gps.sourceTopic = topic
         }
@@ -600,8 +609,8 @@ function handleMqttMessage(topic: string, messageBuffer: Buffer) {
             latitude: effectiveLat,
             longitude: effectiveLon,
             altitudeM: parsed.altitude || updated.gps?.altitudeM || 0,
-            speedKmph: parsed.speed,
-            headingDeg: parsed.heading,
+            speedKmph: parsed.isFixed ? parsed.speed : (updated.gps?.speedKmph ?? parsed.speed),
+            headingDeg: parsed.heading !== 0 ? parsed.heading : (updated.gps?.headingDeg ?? 0),
             satellites: parsed.satellites,
             hdop: parsed.hdop,
             accuracyM: parseFloat(Math.max(1.5, parsed.hdop * 2.5).toFixed(1)),

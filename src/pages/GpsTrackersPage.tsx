@@ -214,16 +214,16 @@ export default function GpsTrackersPage() {
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <div className="pr-6">
-                      <p className="font-bold text-slate-900 dark:text-slate-100 text-sm">
+                    <div className="min-w-0">
+                      <p className="font-bold text-slate-900 dark:text-slate-100 text-sm truncate">
                         {d.deviceName}
                       </p>
-                      <p className="font-mono text-xs text-slate-400">
+                      <p className="font-mono text-xs text-slate-400 truncate">
                         IMEI: {d.deviceId}
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 flex-shrink-0">
                       {isOnline ? (
                         <StatusBadge
                           label="Online"

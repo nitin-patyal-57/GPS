@@ -47,8 +47,8 @@ export default function RouteTracker({ locations, height = 'h-[440px]' }: RouteT
   const currentPlaybackPoint = points[playbackIndex] || endPoint
 
   return (
-    <div className={`relative ${height} w-full overflow-hidden rounded-2xl border border-slate-200 shadow-md dark:border-slate-800`}>
-      <div className="absolute top-3 right-3 z-[1000] pointer-events-auto">
+    <div className={`relative isolate z-0 ${height} w-full overflow-hidden rounded-2xl border border-slate-200 shadow-md dark:border-slate-800`}>
+      <div className="absolute top-3 right-3 z-10 pointer-events-auto">
         <MapLayerSwitcher currentLayer={currentLayer} onSelectLayer={setCurrentLayer} />
       </div>
 
@@ -94,7 +94,7 @@ export default function RouteTracker({ locations, height = 'h-[440px]' }: RouteT
 
       {/* Route Timeline Slider */}
       {points.length > 1 && (
-        <div className="absolute bottom-3 left-3 right-3 z-[1000] pointer-events-none">
+        <div className="absolute bottom-3 left-3 right-3 z-10 pointer-events-none">
           <div className="pointer-events-auto mx-auto max-w-xl rounded-xl bg-slate-900/95 p-3 text-white shadow-2xl backdrop-blur-md border border-slate-700/80">
             <div className="flex items-center justify-between text-xs mb-2">
               <span className="text-slate-400">Route Playback</span>

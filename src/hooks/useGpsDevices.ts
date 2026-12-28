@@ -22,7 +22,20 @@ export function useGpsDevices() {
       const clean = data.filter(
         (d) => d && d.deviceId && !isIgnoredDevice(d.deviceId) && !deleted.has(d.deviceId)
       )
-      setDevices(clean)
+      setDevices((prev) => {
+        if (prev.length === 0) return clean
+        // Preserve fresher in-memory WebSocket updates instead of letting an older fetch overwrite them
+        const prevMap = new Map(prev.map((d) => [d.deviceId, d]))
+        const merged = clean.map((serverDev) => {
+          const existing = prevMap.get(serverDev.deviceId)
+          if (!existing) return serverDev
+          const existingMs = new Date(existing.lastSeen || 0).getTime()
+          const serverMs = new Date(serverDev.lastSeen || 0).getTime()
+          return existingMs > serverMs ? existing : serverDev
+        })
+        merged.sort((a, b) => new Date(b.lastSeen || 0).getTime() - new Date(a.lastSeen || 0).getTime())
+        return merged
+      })
       setError(null)
     } catch (err: any) {
       setError(err.message || 'Failed to load GPS devices')

@@ -29,9 +29,9 @@ import { formatTimeSafe, formatRelativeTime, formatUptime, getHeadingDirection, 
 
 function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between text-xs py-1 border-b border-slate-100 dark:border-slate-800 last:border-none">
-      <span className="text-slate-400 font-medium">{label}</span>
-      <span className="font-semibold text-slate-800 dark:text-slate-200">{value}</span>
+    <div className="flex items-center justify-between gap-3 text-xs py-1.5 border-b border-slate-100 dark:border-slate-800 last:border-none">
+      <span className="text-slate-400 font-medium flex-shrink-0">{label}</span>
+      <span className="font-semibold text-slate-800 dark:text-slate-200 text-right min-w-0 break-all">{value}</span>
     </div>
   )
 }
@@ -119,9 +119,9 @@ export default function GpsDetailPage() {
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl font-black text-slate-900 dark:text-slate-100 tracking-tight">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-xl font-black text-slate-900 dark:text-slate-100 tracking-tight truncate">
                 {device.deviceName}
               </h1>
               {isMqttConnected ? (

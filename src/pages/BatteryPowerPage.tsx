@@ -46,15 +46,16 @@ export default function BatteryPowerPage() {
       </div>
 
       {/* Overview Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {devices.map((d) => (
           <Card key={d.deviceId} padding="md">
-            <div className="flex items-center justify-between mb-2">
-              <span className="font-bold text-sm">{d.deviceName}</span>
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <span className="font-bold text-sm truncate min-w-0">{d.deviceName}</span>
               <BatteryIndicator
                 level={d.power.batteryPercentage}
                 isCharging={d.power.isCharging}
                 size="sm"
+                className="flex-shrink-0"
               />
             </div>
             <p className="text-2xl font-black text-slate-900 dark:text-slate-100">

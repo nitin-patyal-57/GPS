@@ -111,20 +111,20 @@ export default function OverviewPage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {kpis.map((kpi) => (
           <Card key={kpi.label} padding="md">
             <div className={`rounded-xl bg-gradient-to-br ${kpi.gradient} p-4`}>
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
                     {kpi.label}
                   </p>
                   <p className="mt-1 text-3xl font-black text-slate-900 dark:text-slate-100">
                     {kpi.value}
                   </p>
                 </div>
-                <div className={`rounded-xl bg-white/80 p-3 shadow-xs dark:bg-slate-800/80 ${kpi.iconColor}`}>
+                <div className={`flex-shrink-0 rounded-xl bg-white/80 p-3 shadow-xs dark:bg-slate-800/80 ${kpi.iconColor}`}>
                   {kpi.icon}
                 </div>
               </div>
@@ -184,22 +184,22 @@ export default function OverviewPage() {
                 <div
                   key={device.deviceId}
                   onClick={() => handleDeviceClick(device)}
-                  className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer border border-slate-200/60 dark:border-slate-700/60"
+                  className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer border border-slate-200/60 dark:border-slate-700/60"
                 >
-                  <div className="flex items-center gap-3">
-                    <div className={`rounded-lg p-2 ${isOnline ? 'bg-blue-500/10 text-blue-500' : 'bg-rose-500/10 text-rose-500'}`}>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className={`flex-shrink-0 rounded-lg p-2 ${isOnline ? 'bg-blue-500/10 text-blue-500' : 'bg-rose-500/10 text-rose-500'}`}>
                       <Satellite className="h-5 w-5" />
                     </div>
-                    <div>
-                      <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
                         {device.deviceName}
                       </p>
-                      <p className="text-[11px] font-mono text-slate-500">
+                      <p className="text-[11px] font-mono text-slate-500 truncate">
                         Lat: {device.gps?.latitude?.toFixed(4)}, Lon: {device.gps?.longitude?.toFixed(4)}
                       </p>
                     </div>
                   </div>
-                  <div className="text-right">
+                  <div className="text-right flex-shrink-0">
                     {isOnline ? (
                       <span className="inline-flex items-center gap-1 rounded-md bg-blue-500/15 px-2 py-0.5 text-[11px] font-bold text-blue-500 dark:text-blue-400">
                         {device.gps?.satellites ?? 0} Sats ({device.gps?.fixType ?? '3D'})
@@ -254,23 +254,25 @@ export default function OverviewPage() {
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="font-bold text-sm text-slate-900 dark:text-slate-100">
+                    <div className="min-w-0">
+                      <p className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate">
                         {device.deviceName}
                       </p>
-                      <p className="font-mono text-xs text-slate-400">
+                      <p className="font-mono text-xs text-slate-400 truncate">
                         IMEI: {device.deviceId}
                       </p>
                     </div>
-                    {isOnline ? (
-                      <StatusBadge
-                        label="Online"
-                        variant="success"
-                        pulse
-                      />
-                    ) : (
-                      <StatusBadge label="Offline" variant="danger" />
-                    )}
+                    <div className="flex-shrink-0">
+                      {isOnline ? (
+                        <StatusBadge
+                          label="Online"
+                          variant="success"
+                          pulse
+                        />
+                      ) : (
+                        <StatusBadge label="Offline" variant="danger" />
+                      )}
+                    </div>
                   </div>
 
                   <div className="mt-3 grid grid-cols-2 gap-2 text-xs">

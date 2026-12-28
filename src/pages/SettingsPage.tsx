@@ -116,22 +116,22 @@ export default function SettingsPage() {
           <div className="space-y-3 font-mono text-xs">
             <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60">
               <span className="text-[10px] text-slate-400 block uppercase font-sans font-bold">AWS Endpoint</span>
-              <span className="text-slate-800 dark:text-slate-200">
+              <span className="text-slate-800 dark:text-slate-200 break-all">
                 mqtts://avj249ldc7joq-ats.iot.ap-south-1.amazonaws.com:8883
               </span>
             </div>
 
             <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60">
               <span className="text-[10px] text-slate-400 block uppercase font-sans font-bold">Subscribed Ingestion Topics</span>
-              <span className="text-emerald-500 font-bold block">soundbox_dev/+/metrics</span>
-              <span className="text-emerald-500 font-bold block mt-0.5">soundbox_dev/861185084122941/metrics</span>
-              <span className="text-emerald-500 font-bold block mt-0.5">wegw/861185084122941/gps/nmea</span>
-              <span className="text-slate-500 dark:text-slate-400 text-[11px] block mt-0.5">wegw/+/gps/nmea</span>
+              <span className="text-emerald-500 font-bold block break-all">soundbox_dev/+/metrics</span>
+              <span className="text-emerald-500 font-bold block mt-0.5 break-all">soundbox_dev/861185084122941/metrics</span>
+              <span className="text-emerald-500 font-bold block mt-0.5 break-all">wegw/861185084122941/gps/nmea</span>
+              <span className="text-slate-500 dark:text-slate-400 text-[11px] block mt-0.5 break-all">wegw/+/gps/nmea</span>
             </div>
 
             <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60">
               <span className="text-[10px] text-slate-400 block uppercase font-sans font-bold">Command Topic</span>
-              <span className="text-blue-400">soundbox_dev/{'{imei}'}/command</span>
+              <span className="text-blue-400 break-all">soundbox_dev/{'{imei}'}/command</span>
             </div>
 
             <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60">
@@ -143,7 +143,7 @@ export default function SettingsPage() {
 
             <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60">
               <span className="text-[10px] text-slate-400 block uppercase font-sans font-bold">WebSocket Pipeline</span>
-              <span className="text-slate-800 dark:text-slate-200">{wsStatus.wsUrl}</span>
+              <span className="text-slate-800 dark:text-slate-200 break-all">{wsStatus.wsUrl}</span>
             </div>
           </div>
         </Card>

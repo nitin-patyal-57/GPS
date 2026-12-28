@@ -14,7 +14,7 @@ interface HeaderProps {
 export function Header({ onToggleSidebar }: HeaderProps) {
   const { isDark, toggleTheme } = useTheme()
   const { triggerRefresh } = useRefresh()
-  const { logout } = useAuth()
+  const { user, logout } = useAuth()
   const { addDevice } = useGpsDevices()
   const [search, setSearch] = useState('')
   const [isAddOpen, setIsAddOpen] = useState(false)
@@ -37,16 +37,16 @@ export function Header({ onToggleSidebar }: HeaderProps) {
 
   return (
     <>
-      <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-slate-200/80 bg-white/80 px-4 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-900/80 sm:px-6">
-        <div className="flex items-center gap-3">
+      <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between gap-2 border-b border-slate-200/80 bg-white/90 px-4 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-900/90 sm:px-6">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
           <button
             onClick={onToggleSidebar}
-            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 lg:hidden"
+            className="flex-shrink-0 rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 lg:hidden"
           >
             <Menu className="h-5 w-5" />
           </button>
 
-          <form onSubmit={handleSearchSubmit} className="relative hidden sm:block w-72">
+          <form onSubmit={handleSearchSubmit} className="relative hidden sm:block w-full max-w-xs">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
@@ -58,7 +58,7 @@ export function Header({ onToggleSidebar }: HeaderProps) {
           </form>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2 flex-shrink-0">
           {/* Quick Register Tracker */}
           <button
             onClick={() => setIsAddOpen(true)}
@@ -100,11 +100,15 @@ export function Header({ onToggleSidebar }: HeaderProps) {
             {isDark ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4 text-indigo-500" />}
           </button>
 
-          {/* Admin User Logout */}
+          {/* Authenticated User & Logout */}
           <div className="flex items-center gap-1.5 border-l border-slate-200 dark:border-slate-800 pl-2.5 ml-1">
-            <div className="hidden lg:flex flex-col text-right">
-              <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200 leading-tight">Admin</span>
-              <span className="text-[9px] text-slate-400 font-mono leading-tight">admin@walnutmedical.in</span>
+            <div className="hidden xl:flex flex-col text-right max-w-[160px]">
+              <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200 leading-tight truncate">
+                {user?.name || 'Administrator'}
+              </span>
+              <span className="text-[9px] text-slate-400 font-mono leading-tight truncate">
+                {user?.email || 'admin@walnutmedical.in'}
+              </span>
             </div>
             <button
               onClick={logout}

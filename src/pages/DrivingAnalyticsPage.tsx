@@ -69,12 +69,12 @@ export default function DrivingAnalyticsPage() {
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {devices.map((d) => (
             <div key={d.deviceId} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
-              <div className="flex items-center justify-between mb-3">
-                <div>
-                  <p className="font-bold text-sm text-slate-900 dark:text-slate-100">{d.deviceName}</p>
-                  <p className="font-mono text-[11px] text-slate-400">IMEI: {d.deviceId}</p>
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <div className="min-w-0">
+                  <p className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate">{d.deviceName}</p>
+                  <p className="font-mono text-[11px] text-slate-400 truncate">IMEI: {d.deviceId}</p>
                 </div>
-                <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-xs font-bold text-emerald-400">
+                <span className="flex-shrink-0 rounded-full bg-emerald-500/20 px-2 py-0.5 text-xs font-bold text-emerald-400">
                   Score: {d.accelerometer.drivingScore || 100}
                 </span>
               </div>
