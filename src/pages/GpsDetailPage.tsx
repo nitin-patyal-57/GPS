@@ -31,7 +31,7 @@ function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3 text-xs py-1.5 border-b border-slate-100 dark:border-slate-800 last:border-none">
       <span className="text-slate-400 font-medium flex-shrink-0">{label}</span>
-      <span className="font-semibold text-slate-800 dark:text-slate-200 text-right min-w-0 break-all">{value}</span>
+      <span className="font-semibold text-slate-800 dark:text-slate-200 text-right min-w-0 break-words">{value}</span>
     </div>
   )
 }

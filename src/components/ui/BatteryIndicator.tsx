@@ -29,18 +29,28 @@ export default function BatteryIndicator({
     return <BatteryFull className="h-full w-full text-emerald-500" />
   }
 
-  const sizes = {
-    sm: 'h-4 w-4 text-xs',
-    md: 'h-5 w-5 text-sm',
-    lg: 'h-6 w-6 text-base',
+  const iconSizes = {
+    sm: 'h-4 w-4',
+    md: 'h-5 w-5',
+    lg: 'h-6 w-6',
+  }
+
+  const textSizes = {
+    sm: 'text-xs',
+    md: 'text-sm',
+    lg: 'text-base',
   }
 
   return (
     <div
-      className={cn('inline-flex items-center gap-1.5 font-medium', sizes[size], className)}
+      className={cn(
+        'inline-flex items-center gap-1.5 font-medium whitespace-nowrap flex-shrink-0',
+        textSizes[size],
+        className
+      )}
       title={offline ? `Offline (Last recorded: ${level}%)` : undefined}
     >
-      <div className={cn(sizes[size])}>{getIcon()}</div>
+      <div className={cn('flex-shrink-0', iconSizes[size])}>{getIcon()}</div>
       {showLabel && (
         <span className={cn('tabular-nums', offline && 'text-slate-400')}>
           {offline ? '--' : (
